@@ -8,6 +8,10 @@ Alles draait lokaal in de browser; er wordt niets geüpload.
 - Met server (aanbevolen, analyse draait in een Web Worker): `python3 -m http.server 8123` in deze map, open http://localhost:8123
 - Of open `index.html` direct (werkt ook; analyse draait dan op de hoofdthread en kan de pagina kort laten haperen).
 
+## Bijwerken
+`bash update.sh` in deze map haalt de nieuwste versie op. Eigen bestanden in de map blijven staan; de vorige versie komt in `.backup/`.
+Daarna: Cmd+Shift+R in de browser en je tracks opnieuw inslepen.
+
 ## Borrelspeler
 1. Sleep tracks in de pagina en wacht tot ze geanalyseerd zijn.
 2. Zet tracks in de **wachtlijst** (max. 20) met de **+** knop, of laat de app aanvullen met passende tracks.
