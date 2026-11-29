@@ -433,7 +433,7 @@
     // zou anders een beat te laat beginnen.
     let phase = tempo.phase;
     if (phase * secPerFrame + ONSET_LATENCY - beatSec >= -0.03) phase -= P;
-    const beatTime = (k) => (phase + k * P) * secPerFrame + ONSET_LATENCY;
+    const beatTime = (k) => Math.max(0, (phase + k * P) * secPerFrame + ONSET_LATENCY);
     const nBeats = Math.max(0, Math.floor((frames - 1 - phase) / P) - 1);
     if (nBeats < 32) return { grid: null, cues: [], sections: null };
 

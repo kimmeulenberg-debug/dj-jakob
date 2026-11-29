@@ -117,6 +117,36 @@ canvas#wave { width: 100%; height: 130px; display: block; background: var(--mid)
 .seg button[aria-pressed="true"] { background: rgba(0,212,255,.18); color: var(--cyan); }
 .notice { background: rgba(255,140,0,.1); border: 1px solid rgba(255,140,0,.35); border-radius: 8px; padding: 9px 12px; font-size: 13px; margin: 8px 0; }
 
+/* borrelspeler */
+.deckgrid { display: grid; grid-template-columns: 1fr 150px 1fr; gap: 12px; align-items: center; }
+@media (max-width: 860px) { .deckgrid { grid-template-columns: 1fr; } }
+.deck { background: var(--mid); border: 2px solid var(--border-soft); border-radius: 10px; padding: 12px; min-width: 0; transition: border-color .3s; }
+.deck.live { border-color: var(--green); }
+.deck.incoming { border-color: var(--cyan); }
+.deck.outgoing { border-color: var(--orange); }
+.deck-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.deck-role { font-weight: 700; }
+.deck.live .deck-role { color: var(--green); } .deck.incoming .deck-role { color: var(--cyan); } .deck.outgoing .deck-role { color: var(--orange); }
+.deck-title { font-weight: 600; font-size: 16px; margin: 6px 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 24px; }
+.deck-meta { font-size: 13px; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; min-height: 26px; }
+canvas.deckwave { width: 100%; height: 84px; display: block; background: var(--dark); border-radius: 6px; margin: 8px 0 4px; cursor: pointer; }
+.deck-time { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+.xfade { text-align: center; font-size: 13px; color: var(--muted); }
+.xbar { height: 10px; background: rgba(253,250,245,.12); border-radius: 5px; overflow: hidden; margin: 8px 0; }
+.xbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--orange), var(--cyan)); }
+.xfade b { color: var(--white); display: block; font-size: 14px; }
+.controls { margin: 14px 0; gap: 12px; }
+.btn.toggle[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: var(--dark); }
+.controls label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.controls input[type=range] { width: 120px; accent-color: var(--cyan); }
+.controls select { background: var(--mid); border: 1px solid var(--border-soft); border-radius: 6px; padding: 6px 8px; }
+.wl-item { display: grid; grid-template-columns: 30px auto 1fr auto; gap: 10px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--border-soft); }
+.wl-item .no { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--cyan); text-align: center; }
+.wl-item .t { min-width: 0; } .wl-item .t b { display: block; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-item .t small { color: var(--muted); font-size: 12px; }
+.wl-item.next { background: rgba(0,212,255,.07); border-radius: 8px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--card); border: 1px solid var(--cyan); border-radius: 8px; padding: 10px 16px; font-size: 14px; z-index: 100; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+
 /* planner */
 .plan-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px; }
 .plan-controls label { font-size: 12px; color: var(--muted); display: grid; gap: 3px; }
@@ -161,6 +191,45 @@ details.help td, details.help th { padding: 5px 10px; background: none; cursor: 
     <div id="queueStatus" class="prog" role="status" aria-live="polite" style="margin-top:10px" hidden></div>
   </section>
 
+  <section class="card" id="player" aria-label="Borrelspeler">
+    <h2>Borrelspeler</h2>
+    <p class="sub" style="margin-bottom:12px">Zet tracks in de wachtlijst en zet <b>Automix</b> aan: de volgende track wordt vanaf de mix-out van de huidige ingemixt, op tempo en op de maat, met een bass-swap.</p>
+    <div class="deckgrid">
+      <div class="deck" id="deck0">
+        <div class="deck-head"><span>Deck A</span><span class="deck-role" id="d0role">Vrij</span></div>
+        <div class="deck-title" id="d0title">—</div>
+        <div class="deck-meta" id="d0meta"></div>
+        <canvas class="deckwave" id="d0wave" data-deck="0" aria-label="Waveform deck A"></canvas>
+        <div class="deck-time"><span id="d0pos">0:00</span><span id="d0rem"></span></div>
+      </div>
+      <div class="xfade" aria-live="polite">
+        <div class="xbar"><i id="xfill"></i></div>
+        <b id="xlabel">Geen mix bezig</b>
+        <span id="xsub"></span>
+      </div>
+      <div class="deck" id="deck1">
+        <div class="deck-head"><span>Deck B</span><span class="deck-role" id="d1role">Vrij</span></div>
+        <div class="deck-title" id="d1title">—</div>
+        <div class="deck-meta" id="d1meta"></div>
+        <canvas class="deckwave" id="d1wave" data-deck="1" aria-label="Waveform deck B"></canvas>
+        <div class="deck-time"><span id="d1pos">0:00</span><span id="d1rem"></span></div>
+      </div>
+    </div>
+    <div class="row controls">
+      <button class="btn toggle" id="btnAutomix" aria-pressed="false">Automix: uit</button>
+      <button class="btn" id="btnPause">❚❚ Pauze</button>
+      <button class="btn" id="btnMixNow">Mix nu →</button>
+      <button class="btn danger" id="btnStop">Stop</button>
+      <label>Mixlengte <select id="mixBars"><option value="8">8 maten</option><option value="16" selected>16 maten</option><option value="32">32 maten</option></select></label>
+      <label>Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.9" aria-label="Volume"></label>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:6px">
+      <h2 style="margin:0;font-size:20px">Wachtlijst <span class="sub" id="wlCount">0/10</span></h2>
+      <div class="row"><button class="btn small" id="wlFill">Aanvullen met passende tracks</button><button class="btn small danger" id="wlClear">Leegmaken</button></div>
+    </div>
+    <div id="wlList"></div>
+  </section>
+
   <section class="card">
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-lib" aria-selected="true" aria-controls="panel-lib">Bibliotheek</button>
@@ -192,6 +261,7 @@ details.help td, details.help th { padding: 5px 10px; background: none; cursor: 
             <th data-sort="energy">Energy</th>
             <th data-sort="duration" class="hide-sm">Duur</th>
             <th aria-label="Afspelen" style="width:44px"></th>
+            <th aria-label="Wachtlijst" style="width:44px"></th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
@@ -244,6 +314,7 @@ details.help td, details.help th { padding: 5px 10px; background: none; cursor: 
 
 <audio id="audio" preload="metadata"></audio>
 <script src="analyzer/dj-core.js"></script>
+<script src="analyzer/player.js"></script>
 <script>
 'use strict';
 /* ------------------------------------------------------------ helpers */
@@ -461,11 +532,12 @@ function render() {
         <td>${t.bpm.toFixed(t.bpm % 1 ? 1 : 0)}</td>
         <td><span class="energy">${energyBar(t.energy)}<b>${t.energy}</b></span></td>
         <td class="hide-sm">${fmtTime(t.duration)}</td>
-        <td><button class="btn small" data-play="${t.id}" aria-label="Afspelen: ${esc(cleanName(t.name))}" ${t.file ? '' : 'disabled title="Sleep het bestand opnieuw in de app om af te spelen"'}>▶</button></td>`;
+        <td><button class="btn small" data-play="${t.id}" aria-label="Afspelen: ${esc(cleanName(t.name))}" ${t.file ? '' : 'disabled title="Sleep het bestand opnieuw in de app om af te spelen"'}>▶</button></td>
+        <td><button class="btn small" data-q="${t.id}" aria-label="Zet in wachtlijst: ${esc(cleanName(t.name))}" title="${t.file ? 'Zet in wachtlijst' : 'Sleep het bestand opnieuw in de app'}" ${t.file ? '' : 'disabled'}>+</button></td>`;
     } else if (t.status === 'error') {
-      cells = `<td colspan="5" class="err">${esc(t.error || 'Mislukt')} <button class="btn small danger" data-remove="${t.id}">Verwijder</button></td>`;
+      cells = `<td colspan="6" class="err">${esc(t.error || 'Mislukt')} <button class="btn small danger" data-remove="${t.id}">Verwijder</button></td>`;
     } else {
-      cells = `<td colspan="5" class="prog" data-prog="${t.id}">${t.status === 'queued' ? 'In wachtrij…' : esc((t.stage || 'Bezig') + '… ' + Math.round((t.frac || 0) * 100) + '%')}</td>`;
+      cells = `<td colspan="6" class="prog" data-prog="${t.id}">${t.status === 'queued' ? 'In wachtrij…' : esc((t.stage || 'Bezig') + '… ' + Math.round((t.frac || 0) * 100) + '%')}</td>`;
     }
     return `<tr data-id="${t.id}" class="${t.id === selectedId ? 'sel' : ''}"><td>${n}</td><td class="name" title="${esc(t.name)}">${esc(cleanName(t.name))}${t.file || t.status !== 'done' ? '' : '<small>Audio niet geladen — analyse bewaard</small>'}</td>${cells}</tr>`;
   }).join('');
@@ -531,6 +603,7 @@ function renderDetail() {
   el.innerHTML = `
     <div class="detail-head">
       <h2>${esc(cleanName(tr.name))}</h2>
+      <button class="btn small" id="dQueue" ${tr.file ? '' : 'disabled'}>+ Wachtlijst</button>
       <button class="btn small danger" id="dRemove">Verwijder uit bibliotheek</button>
     </div>
     <div class="stats">
@@ -601,6 +674,11 @@ function drawWave() {
   const c = $('#wave');
   const tr = selected();
   if (!c || !tr || !tr.waveform) return;
+  paintWave(c, tr, audio.src && audio.currentTime ? audio.currentTime : 0, { labels: true });
+}
+function paintWave(c, tr, cur, o) {
+  o = o || {};
+  if (!tr.waveform) return;
   const dpr = window.devicePixelRatio || 1;
   const w = c.clientWidth, h = c.clientHeight;
   if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
@@ -613,7 +691,6 @@ function drawWave() {
     g.fillStyle = 'rgba(253,250,245,0.07)';
     for (let b = 0; b <= tr.grid.bars; b += 8) g.fillRect(Math.round(X(tr.grid.t0 + b * tr.grid.barSec)), 0, 1, h);
   }
-  const cur = audio.src && selected() && audio.currentTime ? audio.currentTime : 0;
   const px = X(cur);
   for (let x = 0; x < w; x += 2) {
     const a = (tr.waveform[Math.min(tr.waveform.length - 1, Math.floor((x / w) * tr.waveform.length))] / 255) * (h * 0.42);
@@ -625,6 +702,7 @@ function drawWave() {
     const x = Math.round(X(cu.time));
     const col = CUE_COLORS[cu.type] || '#fff';
     g.fillStyle = col; g.fillRect(x, 0, 2, h);
+    if (!o.labels) return;
     const label = (i + 1) + ' ' + cu.label;
     const tw = g.measureText(label).width + 8;
     const lx = Math.min(x, w - tw);
@@ -745,6 +823,8 @@ document.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('
 }));
 
 $('#rows').addEventListener('click', (e) => {
+  const q = e.target.closest('[data-q]');
+  if (q) { e.stopPropagation(); waitlistAdd(+q.dataset.q); return; }
   const p = e.target.closest('[data-play]');
   if (p) { e.stopPropagation(); const id = +p.dataset.play; if (id === selectedId && !audio.paused) audio.pause(); else select(id, { play: true }); return; }
   const r = e.target.closest('[data-remove]');
@@ -760,7 +840,8 @@ function removeTrack(id) {
   if (selectedId === id) { audio.pause(); audio.removeAttribute('src'); selectedId = null; }
   tracks = tracks.filter((x) => x.id !== id);
   plan = plan.filter((x) => x !== id);
-  save(); render(); renderDetail(); renderPlan();
+  waitlist = waitlist.filter((x) => x !== id);
+  save(); render(); renderDetail(); renderPlan(); renderPlayer();
 }
 
 $('#detail').addEventListener('click', (e) => {
@@ -768,6 +849,7 @@ $('#detail').addEventListener('click', (e) => {
   if (!tr) return;
   if (e.target.id === 'dPlay') return togglePlay();
   if (e.target.id === 'dRemove') return removeTrack(tr.id);
+  if (e.target.id === 'dQueue') return waitlistAdd(tr.id);
   if (e.target.id === 'dHalf') return reanalyze(tr, tr.bpm / 2);
   if (e.target.id === 'dDouble') return reanalyze(tr, tr.bpm * 2);
   const cb = e.target.closest('[data-cue]');
@@ -816,7 +898,8 @@ $('#clearAll').onclick = () => {
   audio.pause(); audio.removeAttribute('src');
   tracks.forEach((t) => t.url && URL.revokeObjectURL(t.url));
   tracks = []; plan = []; selectedId = null; queue.length = 0;
-  save(); render(); renderDetail(); renderPlan();
+  waitlist = []; if (engine) engine.stopAll();
+  save(); render(); renderDetail(); renderPlan(); renderPlayer();
 };
 
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
@@ -839,10 +922,192 @@ $('#planOut').addEventListener('click', (e) => {
   if (e.target.id === 'planCsv') download('dj-jakob-set.csv', csvFor(plan.map((id) => tracks.find((t) => t.id === id)).filter(Boolean)), 'text/csv;charset=utf-8');
 });
 
+/* ------------------------------------------------------------ borrelspeler */
+const MAX_WAIT = 10;
+let waitlist = [];          // ids van tracks in de wachtlijst (max. 10)
+let engine = null;
+let wakeLock = null;
+const byId = (id) => tracks.find((t) => t.id === id);
+
+function toast(msg) {
+  let el = $('#toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+function getEngine() {
+  if (!engine) {
+    engine = new DJPlayer.Engine({
+      getNext: () => { const t = byId(waitlist[0]); return t && t.file && t.status === 'done' ? t : null; },
+      onEvent: (type, d) => {
+        if (type === 'start' && d.track) waitlist = waitlist.filter((id) => id !== d.track.id);
+        if (type === 'error') toast(d.message);
+        if (type === 'failed' && d.track) waitlist = waitlist.filter((id) => id !== d.track.id);
+        renderPlayer();
+      },
+    });
+    engine.setVolume(+$('#vol').value);
+    engine.mixBars = +$('#mixBars').value;
+    requestAnimationFrame(deckFrame);
+  }
+  return engine;
+}
+
+async function keepAwake() {
+  try { if (navigator.wakeLock && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { /* niet beschikbaar */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && engine && engine.automix) keepAwake(); });
+
+function waitlistAdd(id) {
+  const t = byId(id);
+  if (!t || t.status !== 'done') return;
+  if (!t.file) return toast('Sleep het bestand opnieuw in de app om het af te spelen');
+  if (waitlist.includes(id)) return toast('Staat al in de wachtlijst');
+  if (waitlist.length >= MAX_WAIT) return toast('De wachtlijst is vol (maximaal ' + MAX_WAIT + ')');
+  waitlist.push(id);
+  toast('Toegevoegd aan wachtlijst (' + waitlist.length + '/' + MAX_WAIT + ')');
+  renderPlayer();
+}
+
+function waitlistFill() {
+  const lib = tracks.filter((t) => t.status === 'done' && t.file);
+  const playing = engine ? engine.state().decks.find((d) => d.role === 'live' || d.role === 'incoming') : null;
+  let last = byId(waitlist[waitlist.length - 1]) || (playing && playing.track);
+  const used = new Set(waitlist);
+  if (playing && playing.track) used.add(playing.track.id);
+  let added = 0;
+  while (waitlist.length < MAX_WAIT) {
+    const pool = lib.filter((t) => !used.has(t.id));
+    if (!pool.length) break;
+    let pick;
+    if (last && last.key) pick = DJCore.suggestNext(last, pool, { limit: 1 })[0];
+    pick = pick ? byId(pick.id) : pool[0];
+    waitlist.push(pick.id); used.add(pick.id); last = pick; added++;
+  }
+  toast(added ? added + ' tracks toegevoegd' : (lib.length ? 'Geen tracks meer om toe te voegen' : 'Geen tracks met geladen audio'));
+  renderPlayer();
+}
+
+function renderDeckMeta(i, d) {
+  const t = d.track;
+  $('#d' + i + 'meta').innerHTML = t
+    ? `${keyChip(t.key)} <span>${(t.bpm * d.rate).toFixed(1)} BPM${Math.abs(d.rate - 1) > 0.001 ? ' <small>(' + (d.rate > 1 ? '+' : '') + ((d.rate - 1) * 100).toFixed(1) + '%)</small>' : ''}</span><span>energy ${t.energy}</span>`
+    : '';
+}
+const ROLE = { free: 'Vrij', loading: 'Laden…', cued: 'Klaar (volgende)', live: 'Speelt nu', incoming: 'Mixt in', outgoing: 'Mixt uit' };
+
+function renderPlayer() {
+  const st = engine ? engine.state() : null;
+  for (let i = 0; i < 2; i++) {
+    const d = st ? st.decks[i] : { role: 'free', track: null, rate: 1 };
+    const el = $('#deck' + i);
+    el.className = 'deck ' + d.role;
+    $('#d' + i + 'role').textContent = ROLE[d.role];
+    $('#d' + i + 'title').textContent = d.track ? cleanName(d.track.name) : '—';
+    const t = d.track;
+    renderDeckMeta(i, d);
+    if (!t) { const c = $('#d' + i + 'wave'); c.getContext('2d').clearRect(0, 0, c.width, c.height); $('#d' + i + 'pos').textContent = '0:00'; $('#d' + i + 'rem').textContent = ''; }
+  }
+  const on = !!(engine && engine.automix);
+  const b = $('#btnAutomix');
+  b.setAttribute('aria-pressed', on); b.textContent = 'Automix: ' + (on ? 'aan' : 'uit');
+  $('#btnPause').textContent = st && st.paused ? '▶ Hervat' : '❚❚ Pauze';
+  $('#wlCount').textContent = waitlist.length + '/' + MAX_WAIT;
+
+  // wachtlijst
+  const live = st ? st.decks.find((d) => d.role === 'live' || d.role === 'incoming') : null;
+  let prev = live && live.track;
+  $('#wlList').innerHTML = waitlist.length ? waitlist.map((id, i) => {
+    const t = byId(id);
+    if (!t) return '';
+    let rel = '';
+    if (prev && prev.key && t.key) {
+      const k = DJCore.keyCompat(prev.key, t.key), bp = DJCore.bpmCompat(prev.bpm, t.bpm);
+      rel = `<span class="tag ${k.score >= 0.85 ? '' : k.score >= 0.5 ? 'mid' : 'bad'}">${esc(k.label)}</span>${esc(bp.label)}`;
+    }
+    prev = t;
+    return `<div class="wl-item ${i === 0 ? 'next' : ''}"><div class="no">${i + 1}</div>${keyChip(t.key)}
+      <div class="t"><b>${esc(cleanName(t.name))}</b><small>${t.bpm.toFixed(0)} BPM · energy ${t.energy} ${rel}</small></div>
+      <div class="row" style="gap:4px"><button class="btn small" data-wl="now:${id}" title="Nu inmixen" aria-label="Nu inmixen">▶</button><button class="btn small" data-wl="up:${id}" aria-label="Omhoog" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn small" data-wl="down:${id}" aria-label="Omlaag" ${i === waitlist.length - 1 ? 'disabled' : ''}>↓</button><button class="btn small danger" data-wl="rm:${id}" aria-label="Uit wachtlijst">✕</button></div></div>`;
+  }).join('') : '<div class="empty">De wachtlijst is leeg. Voeg tracks toe met de + knop in de bibliotheek.</div>';
+}
+
+/* per beeld: waveforms, tijden en de mix-voortgang */
+let frameNo = 0;
+function deckFrame() {
+  if (!engine) return;
+  const st = engine.state();
+  if (++frameNo % 45 === 0) st.decks.forEach((d, i) => renderDeckMeta(i, d));
+  for (let i = 0; i < 2; i++) {
+    const d = st.decks[i];
+    if (!d.track) continue;
+    paintWave($('#d' + i + 'wave'), d.track, d.pos, { labels: false });
+    $('#d' + i + 'pos').textContent = fmtTime(d.pos);
+    $('#d' + i + 'rem').textContent = '-' + fmtTime(Math.max(0, (d.track.duration - d.pos) / d.rate));
+  }
+  const fill = $('#xfill'), label = $('#xlabel'), sub = $('#xsub');
+  if (st.mix) {
+    const m = st.mix, names = ['A', 'B'];
+    if (m.started) { fill.style.width = Math.round(m.progress * 100) + '%'; label.textContent = `Mix ${names[m.from]} → ${names[m.to]}`; sub.textContent = Math.round(m.progress * 100) + '%'; }
+    else { fill.style.width = '0%'; label.textContent = `Mix start over ${fmtTime(m.startsIn)}`; sub.textContent = `${names[m.from]} → ${names[m.to]} · ${m.plan.aligned ? m.plan.bars + ' maten' : 'korte fade'}${m.plan.sync ? ' · tempo gesynct' : ''}`; }
+  } else {
+    fill.style.width = '0%';
+    if (st.nextIn != null && st.automix) { label.textContent = 'Volgende mix over ' + fmtTime(st.nextIn); sub.textContent = ''; }
+    else { label.textContent = st.paused ? 'Gepauzeerd' : 'Geen mix bezig'; sub.textContent = ''; }
+  }
+  requestAnimationFrame(deckFrame);
+}
+
+$('#btnAutomix').onclick = async () => {
+  const e = getEngine();
+  e.automix = !e.automix;
+  if (e.automix) { audio.pause(); await e.ensureRunning(); keepAwake(); if (!e.cur && !waitlist.length) toast('Zet eerst tracks in de wachtlijst'); }
+  renderPlayer();
+};
+$('#btnPause').onclick = () => { if (engine) engine.togglePause(); };
+$('#btnStop').onclick = () => { if (engine) engine.stopAll(); };
+$('#btnMixNow').onclick = async () => {
+  const e = getEngine();
+  const next = e.getNext();
+  if (!next) return toast('De wachtlijst is leeg');
+  audio.pause();
+  keepAwake();
+  if (e.cur) { if (!(await e.mixNow(next))) toast('Er loopt al een mix'); }
+  else await e.playFresh(next);
+};
+$('#vol').addEventListener('input', (ev) => { if (engine) engine.setVolume(+ev.target.value); });
+$('#mixBars').addEventListener('change', (ev) => { if (engine) engine.mixBars = +ev.target.value; });
+$('#wlFill').onclick = waitlistFill;
+$('#wlClear').onclick = () => { waitlist = []; renderPlayer(); };
+$('#wlList').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-wl]');
+  if (!btn) return;
+  const [act, sid] = btn.dataset.wl.split(':'), id = +sid;
+  const i = waitlist.indexOf(id);
+  if (act === 'rm') waitlist.splice(i, 1);
+  else if (act === 'up' && i > 0) [waitlist[i - 1], waitlist[i]] = [waitlist[i], waitlist[i - 1]];
+  else if (act === 'down' && i < waitlist.length - 1) [waitlist[i + 1], waitlist[i]] = [waitlist[i], waitlist[i + 1]];
+  else if (act === 'now') {
+    const t = byId(id), e = getEngine();
+    audio.pause(); keepAwake();
+    if (e.cur) { if (!(await e.mixNow(t))) toast('Er loopt al een mix'); } else await e.playFresh(t);
+  }
+  renderPlayer();
+});
+document.querySelectorAll('canvas.deckwave').forEach((c) => c.addEventListener('click', (ev) => {
+  if (!engine) return;
+  const d = engine.state().decks[+c.dataset.deck];
+  if (!d.track || d.role !== 'live' || engine.pending) return;
+  const rect = c.getBoundingClientRect();
+  engine.seek(engine.decks[+c.dataset.deck], ((ev.clientX - rect.left) / rect.width) * d.track.duration);
+}));
+
 /* ------------------------------------------------------------ start */
 buildKeyFilter();
 load();
 render();
+renderPlayer();
 </script>
 </body>
 </html>
