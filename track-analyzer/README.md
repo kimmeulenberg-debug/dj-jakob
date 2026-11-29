@@ -1,7 +1,7 @@
 # Track Analyzer + Borrelspeler
 
 Analyseert tracks op toonsoort (Camelot), BPM, energy en cue points, bouwt harmonische sets
-en speelt een wachtlijst van 10 tracks af met automix over twee decks.
+en speelt een wachtlijst van 20 tracks af met automix over twee decks.
 Alles draait lokaal in de browser; er wordt niets geüpload.
 
 ## Gebruiken
@@ -10,7 +10,7 @@ Alles draait lokaal in de browser; er wordt niets geüpload.
 
 ## Borrelspeler
 1. Sleep tracks in de pagina en wacht tot ze geanalyseerd zijn.
-2. Zet tracks in de **wachtlijst** (max. 10) met de **+** knop, of laat de app aanvullen met passende tracks.
+2. Zet tracks in de **wachtlijst** (max. 20) met de **+** knop, of laat de app aanvullen met passende tracks.
 3. Zet **Automix** aan. De eerste track start; de volgende wordt ingemixt vanaf de **mix-out** van de huidige.
    - tempo van de nieuwe track wordt gesynct (max. ±6%) en glijdt na de mix terug naar het eigen tempo
    - de nieuwe track begint op een maatgrens, op zijn eigen startcue

@@ -140,6 +140,7 @@ canvas.deckwave { width: 100%; height: 84px; display: block; background: var(--d
 .controls label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .controls input[type=range] { width: 120px; accent-color: var(--cyan); }
 .controls select { background: var(--mid); border: 1px solid var(--border-soft); border-radius: 6px; padding: 6px 8px; }
+#wlList { max-height: 460px; overflow-y: auto; }
 .wl-item { display: grid; grid-template-columns: 30px auto 1fr auto; gap: 10px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--border-soft); }
 .wl-item .no { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--cyan); text-align: center; }
 .wl-item .t { min-width: 0; } .wl-item .t b { display: block; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -223,7 +224,7 @@ details.help td, details.help th { padding: 5px 10px; background: none; cursor: 
       <label>Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.9" aria-label="Volume"></label>
     </div>
     <div class="row" style="justify-content:space-between;margin-top:6px">
-      <h2 style="margin:0;font-size:20px">Wachtlijst <span class="sub" id="wlCount">0/10</span></h2>
+      <h2 style="margin:0;font-size:20px">Wachtlijst <span class="sub" id="wlCount">0/20</span></h2>
       <div class="row"><button class="btn small" id="wlFill">Aanvullen met passende tracks</button><button class="btn small danger" id="wlClear">Leegmaken</button></div>
     </div>
     <div id="wlList"></div>
@@ -922,8 +923,8 @@ $('#planOut').addEventListener('click', (e) => {
 });
 
 /* ------------------------------------------------------------ borrelspeler */
-const MAX_WAIT = 10;
-let waitlist = [];          // ids van tracks in de wachtlijst (max. 10)
+const MAX_WAIT = 20;
+let waitlist = [];          // ids van tracks in de wachtlijst (max. 20)
 let engine = null;
 let wakeLock = null;
 const byId = (id) => tracks.find((t) => t.id === id);
