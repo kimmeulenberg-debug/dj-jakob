@@ -3,6 +3,7 @@ import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import type { AppState, QueueItem, Song } from '../src/types';
 
@@ -75,6 +76,56 @@ app.get('/api/events', (req, res) => {
     clearInterval(ping);
     clients.delete(res);
   });
+});
+
+// ---- Netwerkinfo (voor de QR-code op het podium) ----
+app.get('/api/info', (_req, res) => {
+  const lanIps = Object.values(os.networkInterfaces())
+    .flat()
+    .filter((i): i is os.NetworkInterfaceInfo => !!i && i.family === 'IPv4' && !i.internal)
+    .map((i) => i.address);
+  res.json({ lanIps, port: PORT });
+});
+
+// ---- Songteksten zoeken via LRCLIB (gratis, community-gedreven). Alleen titel/artiest gaan mee. ----
+const LRCLIB = process.env.LRCLIB_URL ?? 'https://lrclib.net';
+
+interface LrclibHit {
+  id: number;
+  trackName?: string;
+  artistName?: string;
+  albumName?: string;
+  duration?: number;
+  syncedLyrics?: string | null;
+}
+
+app.get('/api/lyrics/search', async (req, res) => {
+  const title = String(req.query.title ?? '').trim();
+  const artist = String(req.query.artist ?? '').trim();
+  if (!title) return res.status(400).json({ error: 'Vul eerst een titel in.' });
+  try {
+    const url = new URL('/api/search', LRCLIB);
+    url.searchParams.set('track_name', title);
+    if (artist && artist !== 'Onbekend') url.searchParams.set('artist_name', artist);
+    const r = await fetch(url, { headers: { 'User-Agent': 'dj-jakob-karaoke/0.1' }, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`LRCLIB antwoordde met ${r.status}`);
+    const hits = (await r.json()) as LrclibHit[];
+    res.json(
+      hits
+        .filter((h) => h.syncedLyrics)
+        .slice(0, 15)
+        .map((h) => ({
+          id: h.id,
+          title: h.trackName ?? '',
+          artist: h.artistName ?? '',
+          album: h.albumName ?? '',
+          duration: h.duration ?? 0,
+          lrc: h.syncedLyrics as string,
+        })),
+    );
+  } catch (e) {
+    res.status(502).json({ error: `Songteksten zoeken lukt nu niet (${(e as Error).message}).` });
+  }
 });
 
 // ---- Catalogus ----

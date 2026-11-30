@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { activeLineIndex, lineProgress, parseLrc, wordProgress, type LrcLine } from '../lrc';
 import type { QueueItem, Song } from '../types';
+import { QrJoin } from './QrJoin';
 
 interface Props {
   song: Song | null;
@@ -105,6 +106,7 @@ export function Stage({ song, item, upNext, onEnded, onNext }: Props) {
           <button className="btn primary big" onClick={onNext}>
             ▶ Volgende zanger
           </button>
+          <QrJoin large />
         </div>
       ) : (
         <>
@@ -115,11 +117,14 @@ export function Stage({ song, item, upNext, onEnded, onNext }: Props) {
                 {song.title} <span>— {song.artist}</span>
               </div>
             </div>
-            {upNext && (
-              <div className="stage-next">
-                Hierna: <b>{upNext.singer}</b> — {upNext.title}
-              </div>
-            )}
+            <div className="stage-side">
+              {upNext && (
+                <div className="stage-next">
+                  Hierna: <b>{upNext.singer}</b> — {upNext.title}
+                </div>
+              )}
+              <QrJoin />
+            </div>
           </header>
 
           <div className="lyrics">

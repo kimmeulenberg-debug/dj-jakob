@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { api } from '../api';
 import type { Song } from '../types';
 import { parseLrc } from '../lrc';
+import { audioDuration } from '../audioDuration';
+import { LyricsPicker } from './LyricsPicker';
 
 interface Props {
   songs: Song[];
@@ -12,6 +14,7 @@ interface Props {
 export function Library({ songs, singer, onError }: Props) {
   const [q, setQ] = useState('');
   const [flash, setFlash] = useState<string | null>(null);
+  const [picking, setPicking] = useState<{ song: Song; duration: number } | null>(null);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -27,6 +30,10 @@ export function Library({ songs, singer, onError }: Props) {
     } catch (e) {
       onError((e as Error).message);
     }
+  }
+
+  async function findLyrics(song: Song) {
+    setPicking({ song, duration: await audioDuration(song.audioUrl) });
   }
 
   async function remove(song: Song) {
@@ -60,12 +67,31 @@ export function Library({ songs, singer, onError }: Props) {
               <button className="btn primary" onClick={() => add(s)}>
                 {flash === s.id ? '✓ Toegevoegd' : `＋ Wachtrij${singer ? ` (${singer})` : ''}`}
               </button>
+              <button className="btn ghost" onClick={() => findLyrics(s)} aria-label={`Zoek songtekst voor ${s.title}`} title="Songtekst zoeken">
+                🔎
+              </button>
               <button className="btn ghost" onClick={() => remove(s)} aria-label={`Verwijder ${s.title}`}>
                 🗑
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {picking && (
+        <LyricsPicker
+          title={picking.song.title}
+          artist={picking.song.artist}
+          duration={picking.duration}
+          onClose={() => setPicking(null)}
+          onPick={async (lrc) => {
+            try {
+              await api.setLyrics(picking.song.id, lrc);
+              setPicking(null);
+            } catch (e) {
+              onError((e as Error).message);
+            }
+          }}
+        />
       )}
     </section>
   );

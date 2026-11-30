@@ -15,7 +15,20 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
+export interface LyricsHit {
+  id: number;
+  title: string;
+  artist: string;
+  album: string;
+  duration: number;
+  lrc: string;
+}
+
 export const api = {
+  info: () => req<{ lanIps: string[]; port: number }>('/api/info'),
+  searchLyrics: (title: string, artist: string) =>
+    req<LyricsHit[]>(`/api/lyrics/search?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`),
+  setLyrics: (id: string, lrc: string) => req<Song>(`/api/songs/${id}`, json('PUT', { lrc })),
   state: () => req<AppState>('/api/state'),
   addSong: (form: FormData) => req<Song>('/api/songs', { method: 'POST', body: form }),
   deleteSong: (id: string) => req<void>(`/api/songs/${id}`, { method: 'DELETE' }),
