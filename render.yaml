@@ -1,0 +1,17 @@
+# Render Blueprint: Dashboard > New > Blueprint > kies deze repo.
+services:
+  - type: web
+    name: dj-jakob-karaoke
+    runtime: docker
+    dockerContext: ./karaoke
+    dockerfilePath: ./karaoke/Dockerfile
+    branch: main
+    plan: starter            # een opslagschijf vereist minimaal een betaald plan
+    healthCheckPath: /healthz
+    disk:
+      name: karaoke-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: KARAOKE_PASSWORD
+        sync: false          # vul zelf in bij het aanmaken (leeg = geen wachtwoord)

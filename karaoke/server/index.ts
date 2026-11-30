@@ -61,6 +61,22 @@ const upload = multer({
 });
 
 const app = express();
+
+// Gezondheidscheck voor hosting (zonder wachtwoord)
+app.get('/healthz', (_req, res) => res.send('ok'));
+
+// Optioneel: zet KARAOKE_PASSWORD om de hele app achter een wachtwoord te zetten (HTTP Basic Auth, elke gebruikersnaam).
+const PASSWORD = process.env.KARAOKE_PASSWORD;
+if (PASSWORD) {
+  const expected = Buffer.from(PASSWORD);
+  app.use((req, res, next) => {
+    const header = req.headers.authorization ?? '';
+    const given = Buffer.from(Buffer.from(header.replace(/^Basic /i, ''), 'base64').toString().split(':').slice(1).join(':'));
+    if (given.length === expected.length && crypto.timingSafeEqual(given, expected)) return next();
+    res.set('WWW-Authenticate', 'Basic realm="DJ Jakob Karaoke"').status(401).send('Wachtwoord vereist');
+  });
+}
+
 app.use(express.json());
 app.use('/media', express.static(MEDIA_DIR));
 
