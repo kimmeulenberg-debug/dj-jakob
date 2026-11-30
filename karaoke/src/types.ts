@@ -4,6 +4,8 @@ export interface Song {
   artist: string;
   audioUrl: string;
   lrc: string;
+  /** Tekstverschuiving in seconden; positief = tekst eerder tonen. */
+  offset?: number;
   createdAt: number;
 }
 

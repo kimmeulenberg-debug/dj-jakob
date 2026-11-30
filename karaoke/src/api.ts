@@ -28,6 +28,7 @@ export const api = {
   info: () => req<{ lanIps: string[]; port: number }>('/api/info'),
   searchLyrics: (title: string, artist: string) =>
     req<LyricsHit[]>(`/api/lyrics/search?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`),
+  setOffset: (id: string, offset: number) => req<Song>(`/api/songs/${id}`, json('PUT', { offset })),
   setLyrics: (id: string, lrc: string) => req<Song>(`/api/songs/${id}`, json('PUT', { lrc })),
   state: () => req<AppState>('/api/state'),
   addSong: (form: FormData) => req<Song>('/api/songs', { method: 'POST', body: form }),

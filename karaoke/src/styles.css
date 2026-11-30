@@ -85,3 +85,6 @@ input:focus, textarea:focus { outline: 2px solid var(--cyan); }
 .qr-large .qr-code { width: 180px; height: 180px; }
 .qr-large .qr-text { font-size: 1.1rem; }
 .stage-side { display: grid; gap: 10px; justify-items: end; }
+
+.sync { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
+.sync b { color: var(--white); min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
