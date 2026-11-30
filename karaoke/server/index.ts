@@ -5,16 +5,21 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import type { AppState, QueueItem, Song } from '../src/types';
+import type { AppState, LiveState, QueueItem, Song } from '../src/types';
+import { namesFromFilename, normalize, readMeta, songKey } from './meta';
+import { pickMatch, type Hit, type LyricsStatus } from './lyrics';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = process.env.DATA_DIR ?? path.join(ROOT, 'data');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
+const LRC_DIR = path.join(DATA_DIR, 'lrc');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PORT = Number(process.env.PORT ?? 3001);
+const LRCLIB = process.env.LRCLIB_URL ?? 'https://lrclib.net';
 
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
+fs.mkdirSync(LRC_DIR, { recursive: true });
 
 interface DB {
   songs: Song[];
@@ -22,30 +27,65 @@ interface DB {
   current: QueueItem | null;
 }
 
+const lrcPath = (id: string) => path.join(LRC_DIR, `${id}.lrc`);
+const readLrc = (id: string) => (fs.existsSync(lrcPath(id)) ? fs.readFileSync(lrcPath(id), 'utf8') : '');
+
 function load(): DB {
+  let raw: DB & { songs: (Song & { lrc?: string })[] };
   try {
-    return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) as DB;
+    raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   } catch {
     return { songs: [], queue: [], current: null };
   }
+  // Migratie: oudere versies bewaarden de tekst in db.json zelf.
+  for (const s of raw.songs) {
+    if (typeof s.lrc === 'string') {
+      if (s.lrc.trim()) fs.writeFileSync(lrcPath(s.id), s.lrc);
+      s.lyricsStatus = s.lrc.trim() ? 'manual' : 'none';
+      delete s.lrc;
+    }
+    s.lyricsStatus ??= fs.existsSync(lrcPath(s.id)) ? 'manual' : 'none';
+  }
+  return raw;
 }
 
 let db = load();
+let songsRev = 1;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-function save() {
+/** Schrijft db.json gebundeld weg (bij 2000 imports niet 2000 keer de hele database). */
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 300);
+}
+function flush() {
   const tmp = DB_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify(db));
   fs.renameSync(tmp, DB_FILE);
+}
+process.on('SIGTERM', () => {
+  flush();
+  process.exit(0);
+});
+process.on('SIGINT', () => {
+  flush();
+  process.exit(0);
+});
+
+function save(songsChanged = false) {
+  if (songsChanged) songsRev++;
+  persist();
   broadcast();
 }
 
 const uid = () => crypto.randomBytes(6).toString('hex');
 const state = (): AppState => ({ songs: db.songs, queue: db.queue, current: db.current });
+const live = (): LiveState => ({ queue: db.queue, current: db.current, songsRev });
 
 // ---- Server-sent events: houdt alle schermen (tv, telefoon) gelijk ----
 const clients = new Set<express.Response>();
 function broadcast() {
-  const payload = `data: ${JSON.stringify(state())}\n\n`;
+  const payload = `data: ${JSON.stringify(live())}\n\n`;
   for (const res of clients) res.write(payload);
 }
 
@@ -57,8 +97,51 @@ const upload = multer({
     filename: (_req, file, cb) => cb(null, uid() + path.extname(file.originalname).toLowerCase()),
   }),
   limits: { fileSize: 100 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => cb(null, AUDIO_EXT.has(path.extname(file.originalname).toLowerCase())),
+  fileFilter: (_req, file, cb) => cb(null, AUDIO_EXT.has(path.extname(file.originalname).toLowerCase()) || file.fieldname === 'lrcFile'),
 });
+
+// ---- Songteksten zoeken via LRCLIB (gratis, community-gedreven). Alleen titel/artiest/duur gaan mee. ----
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let chain: Promise<unknown> = Promise.resolve();
+/** Maximaal ca. 4 verzoeken per seconde naar LRCLIB, ook bij een grote import. */
+function throttled<T>(fn: () => Promise<T>): Promise<T> {
+  const p = chain.then(fn);
+  chain = p.then(() => sleep(250), () => sleep(250));
+  return p;
+}
+
+async function lrclib(pathname: string, params: Record<string, string>): Promise<Response> {
+  const url = new URL(pathname, LRCLIB);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  return fetch(url, { headers: { 'User-Agent': 'dj-jakob-karaoke/0.1' }, signal: AbortSignal.timeout(10000) });
+}
+
+const knownArtist = (a: string): Record<string, string> => (a && a !== 'Onbekend' ? { artist_name: a } : {});
+
+/** Zoekt automatisch een tekst. Bij twijfel gebeurt er niets ('review' = kandidaten, kies zelf via 🔎). */
+async function lookupLyrics(title: string, artist: string, duration: number): Promise<{ status: LyricsStatus; lrc?: string; error?: string }> {
+  try {
+    return await throttled(async () => {
+      if (duration > 0 && knownArtist(artist).artist_name) {
+        const r = await lrclib('/api/get', { track_name: title, ...knownArtist(artist), duration: String(Math.round(duration)) });
+        if (r.ok) {
+          const h = (await r.json()) as Hit;
+          if (h.syncedLyrics) return { status: 'ok' as const, lrc: h.syncedLyrics };
+        } else if (r.status !== 404) throw new Error(`LRCLIB antwoordde met ${r.status}`);
+      }
+      const r = await lrclib('/api/search', { track_name: title, ...knownArtist(artist) });
+      if (!r.ok) throw new Error(`LRCLIB antwoordde met ${r.status}`);
+      return pickMatch((await r.json()) as Hit[], title, duration);
+    });
+  } catch (e) {
+    return { status: 'none', error: (e as Error).message };
+  }
+}
+
+function applyLyrics(song: Song, result: { status: LyricsStatus; lrc?: string }) {
+  if (result.lrc) fs.writeFileSync(lrcPath(song.id), result.lrc);
+  song.lyricsStatus = result.status;
+}
 
 const app = express();
 
@@ -81,11 +164,13 @@ app.use(express.json());
 app.use('/media', express.static(MEDIA_DIR));
 
 app.get('/api/state', (_req, res) => res.json(state()));
+app.get('/api/songs', (_req, res) => res.json(db.songs));
+app.get('/api/live', (_req, res) => res.json(live()));
 
 app.get('/api/events', (req, res) => {
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   res.flushHeaders();
-  res.write(`data: ${JSON.stringify(state())}\n\n`);
+  res.write(`data: ${JSON.stringify(live())}\n\n`);
   clients.add(res);
   const ping = setInterval(() => res.write(': ping\n\n'), 25000);
   req.on('close', () => {
@@ -103,29 +188,16 @@ app.get('/api/info', (_req, res) => {
   res.json({ lanIps, port: PORT });
 });
 
-// ---- Songteksten zoeken via LRCLIB (gratis, community-gedreven). Alleen titel/artiest gaan mee. ----
-const LRCLIB = process.env.LRCLIB_URL ?? 'https://lrclib.net';
-
-interface LrclibHit {
-  id: number;
-  trackName?: string;
-  artistName?: string;
-  albumName?: string;
-  duration?: number;
-  syncedLyrics?: string | null;
-}
-
 app.get('/api/lyrics/search', async (req, res) => {
   const title = String(req.query.title ?? '').trim();
   const artist = String(req.query.artist ?? '').trim();
   if (!title) return res.status(400).json({ error: 'Vul eerst een titel in.' });
   try {
-    const url = new URL('/api/search', LRCLIB);
-    url.searchParams.set('track_name', title);
-    if (artist && artist !== 'Onbekend') url.searchParams.set('artist_name', artist);
-    const r = await fetch(url, { headers: { 'User-Agent': 'dj-jakob-karaoke/0.1' }, signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw new Error(`LRCLIB antwoordde met ${r.status}`);
-    const hits = (await r.json()) as LrclibHit[];
+    const hits = await throttled(async () => {
+      const r = await lrclib('/api/search', { track_name: title, ...knownArtist(artist) });
+      if (!r.ok) throw new Error(`LRCLIB antwoordde met ${r.status}`);
+      return (await r.json()) as Hit[];
+    });
     res.json(
       hits
         .filter((h) => h.syncedLyrics)
@@ -145,49 +217,102 @@ app.get('/api/lyrics/search', async (req, res) => {
 });
 
 // ---- Catalogus ----
+const keys = () => new Set(db.songs.map((s) => songKey(s.artist, s.title)));
+
 app.post(
   '/api/songs',
   upload.fields([
     { name: 'audio', maxCount: 1 },
     { name: 'lrcFile', maxCount: 1 },
   ]),
-  (req, res) => {
+  async (req, res) => {
     const files = req.files as Record<string, Express.Multer.File[]> | undefined;
     const audio = files?.audio?.[0];
-    if (!audio) return res.status(400).json({ error: 'Een audiobestand (mp3, m4a, wav, ...) is verplicht.' });
-    const title = String(req.body.title ?? '').trim();
+    const lrcFile = files?.lrcFile?.[0];
+    const cleanup = () => {
+      if (audio) fs.rmSync(audio.path, { force: true });
+      if (lrcFile) fs.rmSync(lrcFile.path, { force: true });
+    };
+    if (!audio) {
+      cleanup();
+      return res.status(400).json({ error: 'Een audiobestand (mp3, m4a, wav, ...) is verplicht.' });
+    }
+
+    // Titel/artiest: ingevuld > ID3-tags > bestandsnaam
+    // multer leest bestandsnamen als latin1; zet ze terug naar UTF-8 (Bløf, café, ...)
+    const originalName = Buffer.from(audio.originalname, 'latin1').toString('utf8');
+    const meta = await readMeta(audio.path, originalName);
+    const fromName = namesFromFilename(originalName);
+    const title = String(req.body.title ?? '').trim() || meta.title || fromName.title;
+    const artist = String(req.body.artist ?? '').trim() || meta.artist || 'Onbekend';
     if (!title) {
-      fs.rmSync(audio.path, { force: true });
+      cleanup();
       return res.status(400).json({ error: 'Titel is verplicht.' });
     }
+    if (keys().has(songKey(artist, title))) {
+      cleanup();
+      return res.status(409).json({ error: `“${title}” van ${artist} staat al in de bibliotheek.`, duplicate: true });
+    }
+
+    const song: Song = {
+      id: uid(),
+      title,
+      artist,
+      audioUrl: `/media/${audio.filename}`,
+      createdAt: Date.now(),
+      duration: Math.round(meta.duration),
+      lyricsStatus: 'none',
+    };
+
     let lrc = String(req.body.lrc ?? '');
-    const lrcFile = files?.lrcFile?.[0];
     if (lrcFile) {
       lrc = fs.readFileSync(lrcFile.path, 'utf8');
       fs.rmSync(lrcFile.path, { force: true });
     }
-    const song: Song = {
-      id: uid(),
-      title,
-      artist: String(req.body.artist ?? '').trim() || 'Onbekend',
-      audioUrl: `/media/${audio.filename}`,
-      lrc,
-      createdAt: Date.now(),
-    };
+    if (lrc.trim()) applyLyrics(song, { status: 'manual', lrc });
+    else if (req.body.autoLyrics === '1' || req.body.autoLyrics === 'true') applyLyrics(song, await lookupLyrics(title, artist, meta.duration));
+
     db.songs.push(song);
-    save();
+    save(true);
     res.status(201).json(song);
   },
 );
+
+app.get('/api/songs/:id', (req, res) => {
+  const song = db.songs.find((s) => s.id === req.params.id);
+  if (!song) return res.status(404).json({ error: 'Nummer niet gevonden.' });
+  res.json({ ...song, lrc: readLrc(song.id) });
+});
 
 app.put('/api/songs/:id', (req, res) => {
   const song = db.songs.find((s) => s.id === req.params.id);
   if (!song) return res.status(404).json({ error: 'Nummer niet gevonden.' });
   if (typeof req.body.title === 'string' && req.body.title.trim()) song.title = req.body.title.trim();
   if (typeof req.body.artist === 'string') song.artist = req.body.artist.trim() || 'Onbekend';
-  if (typeof req.body.lrc === 'string') song.lrc = req.body.lrc;
+  if (typeof req.body.lrc === 'string') {
+    if (req.body.lrc.trim()) applyLyrics(song, { status: 'manual', lrc: req.body.lrc });
+    else {
+      fs.rmSync(lrcPath(song.id), { force: true });
+      song.lyricsStatus = 'none';
+    }
+  }
   if (typeof req.body.offset === 'number' && Number.isFinite(req.body.offset)) song.offset = Math.max(-30, Math.min(30, req.body.offset));
-  save();
+  save(true);
+  res.json(song);
+});
+
+// Zoekt achteraf automatisch een tekst voor één nummer (voor bestaande bibliotheken).
+app.post('/api/songs/:id/auto-lyrics', async (req, res) => {
+  const song = db.songs.find((s) => s.id === req.params.id);
+  if (!song) return res.status(404).json({ error: 'Nummer niet gevonden.' });
+  if (!song.duration) {
+    const file = path.join(MEDIA_DIR, path.basename(song.audioUrl));
+    song.duration = Math.round((await readMeta(file)).duration);
+  }
+  const result = await lookupLyrics(song.title, song.artist, song.duration);
+  if (result.error) return res.status(502).json({ error: result.error });
+  applyLyrics(song, result);
+  save(true);
   res.json(song);
 });
 
@@ -198,7 +323,8 @@ app.delete('/api/songs/:id', (req, res) => {
   db.queue = db.queue.filter((q) => q.songId !== song.id);
   if (db.current?.songId === song.id) db.current = null;
   fs.rmSync(path.join(MEDIA_DIR, path.basename(song.audioUrl)), { force: true });
-  save();
+  fs.rmSync(lrcPath(song.id), { force: true });
+  save(true);
   res.status(204).end();
 });
 

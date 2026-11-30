@@ -22,6 +22,19 @@ Productie: `npm run build && npm start` (alles op http://localhost:3001).
 
 Opslag: `data/db.json` + `data/media/` (via `DATA_DIR` aan te passen). Alleen eigen of gelicentieerde muziek uploaden.
 
+## Een hele map importeren (met automatische teksten)
+```bash
+cd karaoke && npm install
+npm run import -- "/pad/naar/mijn-muziek" --url https://jouw-site.onrender.com --password JOUW_WACHTWOORD
+```
+- Leest alle audiobestanden in de map en submappen. Titel en artiest komen uit de ID3-tags, anders uit de bestandsnaam (`Artiest - Titel.mp3`).
+- Een `.lrc` met dezelfde naam naast het audiobestand wordt gebruikt. Anders zoekt de server een tekst op LRCLIB, op titel, artiest en **duur**. Alleen een duidelijke match (zelfde titel, duur binnen 3 s) wordt automatisch gekoppeld.
+- Bij twijfel wordt niets ingevuld. Die nummers staan in de app onder **Controleren** (kies zelf via 🔎); nummers zonder resultaat onder **Zonder tekst**.
+- Opnieuw draaien is veilig: bestaande nummers worden overgeslagen. Na afloop staat er een `import-rapport-….json`.
+- Teksten achteraf zoeken voor wat al in de bibliotheek staat: `npm run import -- --lyrics-only --url … --password …`.
+- Zonder `--url` importeert het script naar `http://localhost:3001`. Opties: `--no-lyrics`, `--concurrency 2`.
+- Maximaal 100 MB per bestand. LRCLIB wordt met ca. 4 verzoeken per seconde aangesproken.
+
 ## Online zetten (Render)
 1. Zet de branch met deze map op `main` (of pas `branch` aan in `render.yaml`).
 2. Render: **New > Blueprint** en kies de repo. `render.yaml` (in de root) maakt de service met een opslagschijf op `/data`.

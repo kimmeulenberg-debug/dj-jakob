@@ -88,3 +88,7 @@ input:focus, textarea:focus { outline: 2px solid var(--cyan); }
 
 .sync { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
 .sync b { color: var(--white); min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
+
+.chips { flex-wrap: wrap; }
+.chip { background: var(--mid); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
+.chip.on { color: #fff; border-color: var(--cyan); }

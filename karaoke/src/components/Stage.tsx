@@ -68,7 +68,17 @@ export function Stage({ song, item, upNext, onEnded, onNext }: Props) {
     return () => removeEventListener('keydown', onKey);
   });
 
-  const lines = useMemo(() => (song ? parseLrc(song.lrc) : []), [song]);
+  const [lrc, setLrc] = useState('');
+  useEffect(() => {
+    setLrc('');
+    if (!song) return;
+    let cancelled = false;
+    api.song(song.id).then((full) => !cancelled && setLrc(full.lrc)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [song?.id, song?.lyricsStatus]);
+  const lines = useMemo(() => parseLrc(lrc), [lrc]);
 
   // Nieuw nummer: start automatisch
   useEffect(() => {
