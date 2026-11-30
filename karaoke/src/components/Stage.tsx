@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { activeLineIndex, lineProgress, parseLrc, wordProgress, type LrcLine } from '../lrc';
 import type { QueueItem, Song } from '../types';
+import { api } from '../api';
 import { QrJoin } from './QrJoin';
 
 interface Props {
@@ -44,6 +45,29 @@ export function Stage({ song, item, upNext, onEnded, onNext }: Props) {
   const [blocked, setBlocked] = useState(false);
   const [volume, setVolume] = useState(0.9);
 
+  const [offset, setOffset] = useState(0);
+  useEffect(() => setOffset(song?.offset ?? 0), [song?.id]);
+
+  // Verschuiving aanpassen en na korte pauze bewaren bij het nummer
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>();
+  const nudge = (delta: number) => {
+    setOffset((o) => {
+      const next = Math.round((o + delta) * 10) / 10;
+      clearTimeout(saveTimer.current);
+      if (song) saveTimer.current = setTimeout(() => api.setOffset(song.id, next).catch(() => undefined), 600);
+      return next;
+    });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === '[') nudge(-0.1);
+      if (e.key === ']') nudge(0.1);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
+
   const lines = useMemo(() => (song ? parseLrc(song.lrc) : []), [song]);
 
   // Nieuw nummer: start automatisch
@@ -83,9 +107,10 @@ export function Stage({ song, item, upNext, onEnded, onNext }: Props) {
     else stageRef.current?.requestFullscreen?.();
   };
 
-  const idx = activeLineIndex(lines, t);
+  const lt = t + offset; // tijd waarmee de tekst wordt bepaald
+  const idx = activeLineIndex(lines, lt);
   const firstStart = lines[0]?.time ?? 0;
-  const countdown = song && lines.length > 0 && idx === -1 ? Math.ceil(firstStart - t) : 0;
+  const countdown = song && lines.length > 0 && idx === -1 ? Math.ceil(firstStart - lt) : 0;
 
   return (
     <div className="stage" ref={stageRef}>
@@ -135,12 +160,12 @@ export function Stage({ song, item, upNext, onEnded, onNext }: Props) {
             ) : countdown > 0 ? (
               <div className="countdown">{countdown <= 5 ? countdown : '♪'}</div>
             ) : (
-              [-1, 0, 1, 2].map((offset) => {
-                const line = lines[idx + offset];
+              [-1, 0, 1, 2].map((o) => {
+                const line = lines[idx + o];
                 return line ? (
-                  <Line key={idx + offset} line={line} t={t} current={offset === 0} />
+                  <Line key={idx + o} line={line} t={lt} current={o === 0} />
                 ) : (
-                  <div key={'x' + offset} className="lyric">
+                  <div key={'x' + o} className="lyric">
                     {' '}
                   </div>
                 );
@@ -175,6 +200,16 @@ export function Stage({ song, item, upNext, onEnded, onNext }: Props) {
               🔊
               <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
             </label>
+            <span className="sync" title="Sneltoetsen: [ en ]">
+              Tekst
+              <button className="btn" onClick={() => nudge(-0.1)} aria-label="Tekst later tonen">
+                −
+              </button>
+              <b>{offset > 0 ? '+' : ''}{offset.toFixed(1)}s</b>
+              <button className="btn" onClick={() => nudge(0.1)} aria-label="Tekst eerder tonen">
+                +
+              </button>
+            </span>
             <button className="btn" onClick={onNext}>
               ⏭ Volgende
             </button>

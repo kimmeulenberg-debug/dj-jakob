@@ -186,6 +186,7 @@ app.put('/api/songs/:id', (req, res) => {
   if (typeof req.body.title === 'string' && req.body.title.trim()) song.title = req.body.title.trim();
   if (typeof req.body.artist === 'string') song.artist = req.body.artist.trim() || 'Onbekend';
   if (typeof req.body.lrc === 'string') song.lrc = req.body.lrc;
+  if (typeof req.body.offset === 'number' && Number.isFinite(req.body.offset)) song.offset = Math.max(-30, Math.min(30, req.body.offset));
   save();
   res.json(song);
 });
