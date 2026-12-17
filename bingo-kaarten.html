@@ -255,6 +255,9 @@
             padding: 14px 12px 10px;
         }
         .kerst-header .k-flake { width: 26px; height: 26px; color: var(--k-gold); flex-shrink: 0; }
+        .kerst-header .k-banner {
+            height: 90px; width: auto; max-width: 100%; display: block;
+        }
         .k-title { display: flex; flex-direction: column; align-items: center; line-height: 1; }
         .k-logo { height: 18px; width: auto; opacity: 0.85; margin-bottom: 6px; }
         .k-script {
@@ -421,7 +424,8 @@
             .bingo-card.kerst { border: 3px solid #d8b36a; border-radius: 4px; }
             .kerst .card-cell { border: 1px solid #5a0f16 !important; }
             .kerst .card-grid { border: 2px solid #5a0f16 !important; }
-            .page-quad.mict-page .kerst-header { padding: 16px 14px 12px; }
+            .page-quad.mict-page .kerst-header { padding: 8px 14px 6px; }
+            .page-quad.mict-page .kerst-header .k-banner { height: 34mm; }
             .page-quad.mict-page .kerst-header .k-flake { width: 34px; height: 34px; }
             .page-quad.mict-page .k-logo { height: 24px; margin-bottom: 8px; }
             .page-quad.mict-page .k-script { font-size: 54px; }
@@ -693,13 +697,7 @@
         return `
         <div class="bingo-card kerst">
             <div class="kerst-header">
-                ${KERST_FLAKE}
-                <div class="k-title">
-                    <img src="./bernhoven-logo-creme.png" alt="Bernhoven" class="k-logo">
-                    <span class="k-script">Kerstcafé</span>
-                    <span class="k-caps">Muziekbingo</span>
-                </div>
-                ${KERST_FLAKE}
+                <img src="./kerstbingo-logo.png" alt="Bernhoven Kerstcafé Kerstbingo" class="k-banner">
             </div>
             <div class="k-ribbon"><span>Kaart ${num}</span></div>
             <div class="bingo-letters">
