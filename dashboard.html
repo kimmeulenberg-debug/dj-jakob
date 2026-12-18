@@ -513,6 +513,30 @@
             transition: color 200ms ease; border-radius: 3px; flex-shrink: 0;
         }
         .btn-del-song:hover { color: var(--pink); }
+        .pl-item-acties { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .btn-mp3 {
+            background: none; border: 1px solid var(--border); color: var(--muted);
+            border-radius: 4px; font: 600 11px 'Inter', sans-serif; padding: 4px 8px;
+            cursor: pointer; white-space: nowrap;
+        }
+        .btn-mp3:hover { color: var(--white); border-color: rgba(0,212,255,0.35); }
+        .btn-mp3.has { color: #1ED760; border-color: rgba(30,215,96,0.4); }
+        .mp3-drop {
+            border: 2px dashed rgba(0,212,255,0.3); border-radius: 8px;
+            padding: 22px; margin: 10px 0; text-align: center;
+            color: var(--muted); font-size: 13px; cursor: pointer;
+            transition: border-color 150ms, color 150ms;
+        }
+        .mp3-drop:hover, .mp3-drop.drag { border-color: var(--cyan); color: var(--white); }
+        .mp3-tabel { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+        .mp3-tabel td { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        .mp3-tabel td:first-child { color: var(--white); word-break: break-word; width: 40%; }
+        .mp3-tabel select {
+            width: 100%; background: var(--dark); color: var(--white);
+            border: 1px solid var(--border); border-radius: 4px; padding: 4px; font-size: 12px;
+        }
+        .mp3-tabel .ok   { color: #1ED760; white-space: nowrap; }
+        .mp3-tabel .warn { color: var(--orange); white-space: nowrap; }
         .btn-wis-playlist {
             background: none; border: 1px solid rgba(255,0,102,0.25);
             color: rgba(255,0,102,0.6); padding: 5px 12px;
@@ -707,6 +731,22 @@ Queen - Bohemian Rhapsody</code>
                 <div class="import-actions">
                     <button class="btn-import" id="btn-import" onclick="importeerLijst()">↑ Importeer</button>
                     <span class="import-status" id="import-status"></span>
+                </div>
+            </div>
+
+            <button class="import-toggle" id="mp3-toggle" onclick="toggleMp3()">▼ Mp3-bestanden uploaden</button>
+            <div class="import-box" id="mp3-box">
+                <p class="import-hint">
+                    Upload je eigen mp3's, dan speelt de bingopagina ze af zonder Spotify (met grote afspeelknop, automatisch starten en fade-out).<br>
+                    Bestanden worden gekoppeld op naam, bijvoorbeeld <strong style="color:var(--cyan)">Artiest - Titel.mp3</strong> of <strong style="color:var(--cyan)">Titel.mp3</strong>. Controleer de koppeling voordat je uploadt. Maximaal 50 MB per bestand.
+                </p>
+                <div class="mp3-drop" id="mp3-drop" onclick="document.getElementById('mp3-input').click()">🎵 Klik of sleep je mp3-bestanden hierheen</div>
+                <input type="file" id="mp3-input" accept="audio/mpeg,.mp3" multiple hidden>
+                <input type="file" id="mp3-single" accept="audio/mpeg,.mp3" hidden>
+                <div id="mp3-preview"></div>
+                <div class="import-actions">
+                    <button class="btn-import" id="btn-mp3-upload" onclick="uploadMp3s()" disabled>↑ Upload gekoppelde bestanden</button>
+                    <span class="import-status" id="mp3-status"></span>
                 </div>
             </div>
 
@@ -972,7 +1012,10 @@ Queen - Bohemian Rhapsody</code>
 
     // — PLAYLIST —
     async function loadPlaylist() {
-        const { data } = await db.from('bingo_songs').select('*').order('artist').order('title');
+        const [{ data }] = await Promise.all([
+            db.from('bingo_songs').select('*').order('artist').order('title'),
+            laadMp3Lijst()
+        ]);
         bingoSongs = data || [];
         renderPlaylist();
     }
@@ -980,17 +1023,170 @@ Queen - Bohemian Rhapsody</code>
     function renderPlaylist() {
         const count = document.getElementById('playlist-count');
         const list  = document.getElementById('playlist-list');
-        count.textContent = `${bingoSongs.length} nummers in de playlist`;
-        list.innerHTML = bingoSongs.map(s => `
+        const metMp3 = bingoSongs.filter(s => mp3Ids.has(String(s.id))).length;
+        count.textContent = `${bingoSongs.length} nummers in de playlist · ${metMp3} met mp3`;
+        list.innerHTML = bingoSongs.map(s => {
+            const heeft = mp3Ids.has(String(s.id));
+            return `
             <div class="pl-item">
                 <div>
                     <div class="pl-item-title">${escHtml(s.title)}</div>
                     <div class="pl-item-artist">${escHtml(s.artist)}</div>
                 </div>
-                <button class="btn-del-song" onclick="deleteSong('${s.id}')" title="Verwijderen">🗑</button>
-            </div>
-        `).join('') || '<p style="color:var(--muted);font-size:13px;padding:8px 0;">Nog geen nummers. Voeg ze hierboven toe.</p>';
+                <div class="pl-item-acties">
+                    <button class="btn-mp3 ${heeft ? 'has' : ''}" onclick="kiesMp3Voor('${s.id}')"
+                        title="${heeft ? 'Mp3 vervangen' : 'Mp3 uploaden voor dit nummer'}">${heeft ? '🎵 mp3 ✓' : '+ mp3'}</button>
+                    <button class="btn-del-song" onclick="deleteSong('${s.id}')" title="Verwijderen">🗑</button>
+                </div>
+            </div>`;
+        }).join('') || '<p style="color:var(--muted);font-size:13px;padding:8px 0;">Nog geen nummers. Voeg ze hierboven toe.</p>';
     }
+
+    // — MP3 — bestanden staan in de soundboard-opslag, map bingo/, als <nummer-id>.mp3
+    const MP3_BUCKET = 'soundboard';
+    const MP3_MAP    = 'bingo';
+    const MP3_MAX    = 50 * 1024 * 1024;
+    let mp3Ids       = new Set();
+    let mp3Bestanden = [];
+
+    async function laadMp3Lijst() {
+        try {
+            const { data, error } = await db.storage.from(MP3_BUCKET).list(MP3_MAP, { limit: 1000 });
+            if (error) throw error;
+            mp3Ids = new Set((data || []).filter(f => /\.mp3$/i.test(f.name)).map(f => f.name.replace(/\.mp3$/i, '')));
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    function toggleMp3() {
+        const open = document.getElementById('mp3-box').classList.toggle('open');
+        document.getElementById('mp3-toggle').textContent = (open ? '▲' : '▼') + ' Mp3-bestanden uploaden';
+    }
+
+    const normTekst = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+    const titelKern = t => normTekst(String(t ?? '').replace(/\s+-\s+.*$/, '').replace(/[([].*?[)\]]/g, ''));
+
+    // Zoekt het nummer waarvan de titel in de bestandsnaam staat; de artiest geeft de doorslag. Bij twijfel: geen koppeling.
+    // "zeker" alleen als ook de artiest in de bestandsnaam staat; anders moet Kim het controleren.
+    function koppelBestand(bestandsnaam) {
+        const naam = ' ' + normTekst(bestandsnaam.replace(/\.mp3$/i, '').replace(/^\s*\d{1,3}\s*[-._)]\s*/, '')) + ' ';
+        let beste = null, score = 0, gelijk = false, zeker = false;
+        for (const s of bingoSongs) {
+            const kern = titelKern(s.title);
+            if (!kern || !naam.includes(' ' + kern + ' ')) continue;
+            const artiest = normTekst(String(s.artist ?? '').split(/[;\t,]/)[0]);
+            const metArtiest = !!artiest && naam.includes(' ' + artiest + ' ');
+            const p = kern.length + (metArtiest ? 1000 : 0);
+            if (p > score) { score = p; beste = s; gelijk = false; zeker = metArtiest; }
+            else if (p === score) gelijk = true;
+        }
+        return gelijk || !beste ? null : { song: beste, zeker };
+    }
+
+    function toonMp3Koppelingen(files) {
+        mp3Bestanden = files.filter(f => /\.mp3$/i.test(f.name) || f.type === 'audio/mpeg');
+        const bezet = new Set();
+        const opties = bingoSongs.map(s => `<option value="${s.id}">${escHtml(s.artist)} – ${escHtml(s.title)}</option>`).join('');
+        const matches = mp3Bestanden.map(f => {
+            const m = f.size > MP3_MAX ? null : koppelBestand(f.name);
+            if (!m || bezet.has(m.song.id)) return null;
+            bezet.add(m.song.id);
+            return m;
+        });
+        const rijen = mp3Bestanden.map((f, i) => {
+            const match = matches[i];
+            const teGroot = f.size > MP3_MAX;
+            const status = teGroot ? '<span class="warn">te groot</span>'
+                : !match ? '<span class="warn">kies zelf</span>'
+                : !match.zeker ? '<span class="warn">controleer</span>'
+                : mp3Ids.has(String(match.song.id)) ? '<span class="ok">vervangt mp3</span>' : '<span class="ok">✓ gekoppeld</span>';
+            return `<tr>
+                <td>${escHtml(f.name)}</td>
+                <td><select data-i="${i}" ${teGroot ? 'disabled' : ''} onchange="mp3KeuzeGewijzigd()">
+                    <option value="">— niet uploaden —</option>${opties}</select></td>
+                <td>${status}</td></tr>`;
+        }).join('');
+        document.getElementById('mp3-preview').innerHTML = mp3Bestanden.length
+            ? `<table class="mp3-tabel">${rijen}</table>` : '<p class="import-status err">Geen mp3-bestanden gevonden.</p>';
+        matches.forEach((m, i) => {
+            if (m) document.querySelector(`#mp3-preview select[data-i="${i}"]`).value = m.song.id;
+        });
+        mp3KeuzeGewijzigd();
+    }
+
+    function mp3KeuzeGewijzigd() {
+        const keuzes = [...document.querySelectorAll('#mp3-preview select')].map(s => s.value).filter(Boolean);
+        const dubbel = keuzes.length !== new Set(keuzes).size;
+        const status = document.getElementById('mp3-status');
+        document.getElementById('btn-mp3-upload').disabled = !keuzes.length || dubbel;
+        status.className = 'import-status' + (dubbel ? ' err' : '');
+        status.textContent = dubbel ? 'Twee bestanden zijn aan hetzelfde nummer gekoppeld.'
+            : `${keuzes.length} van ${mp3Bestanden.length} bestanden gekoppeld`;
+    }
+
+    async function uploadMp3(songId, file) {
+        const pad = `${MP3_MAP}/${songId}.mp3`;
+        // Eerst verwijderen: de opslag staat vervangen (upsert) mogelijk niet toe.
+        if (mp3Ids.has(String(songId))) {
+            await db.storage.from(MP3_BUCKET).remove([pad]);
+            mp3Ids.delete(String(songId));
+        }
+        const { error } = await db.storage.from(MP3_BUCKET).upload(pad, file, { contentType: 'audio/mpeg', cacheControl: '300' });
+        if (error) throw error;
+        mp3Ids.add(String(songId));
+    }
+
+    async function uploadMp3s() {
+        const taken = [...document.querySelectorAll('#mp3-preview select')]
+            .filter(s => s.value).map(s => ({ songId: s.value, file: mp3Bestanden[+s.dataset.i] }));
+        const btn = document.getElementById('btn-mp3-upload');
+        const status = document.getElementById('mp3-status');
+        btn.disabled = true;
+        let klaar = 0;
+        const mislukt = [];
+        const werker = async () => {
+            while (taken.length) {
+                const t = taken.shift();
+                try { await uploadMp3(t.songId, t.file); klaar++; }
+                catch (e) { console.error(e); mislukt.push(t.file.name); }
+                status.className = 'import-status';
+                status.textContent = `${klaar} geüpload${mislukt.length ? `, ${mislukt.length} mislukt` : ''}…`;
+            }
+        };
+        await Promise.all([werker(), werker(), werker()]);
+        status.className = 'import-status' + (mislukt.length ? ' err' : ' ok');
+        status.textContent = `✓ ${klaar} mp3's geüpload`;
+        document.getElementById('mp3-preview').innerHTML = mislukt.length
+            ? `<p class="import-status err">Mislukt (probeer opnieuw): ${mislukt.map(escHtml).join(', ')}</p>` : '';
+        mp3Bestanden = [];
+        renderPlaylist();
+    }
+
+    function kiesMp3Voor(songId) {
+        const input = document.getElementById('mp3-single');
+        input.dataset.song = songId;
+        input.value = '';
+        input.click();
+    }
+
+    document.getElementById('mp3-single').addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (file.size > MP3_MAX) { alert('Dit bestand is groter dan 50 MB.'); return; }
+        try { await uploadMp3(e.target.dataset.song, file); }
+        catch (err) { console.error(err); alert('Uploaden is mislukt: ' + (err.message || err)); }
+        renderPlaylist();
+    });
+    document.getElementById('mp3-input').addEventListener('change', e => toonMp3Koppelingen([...e.target.files]));
+    const mp3Drop = document.getElementById('mp3-drop');
+    mp3Drop.addEventListener('dragover', e => { e.preventDefault(); mp3Drop.classList.add('drag'); });
+    mp3Drop.addEventListener('dragleave', () => mp3Drop.classList.remove('drag'));
+    mp3Drop.addEventListener('drop', e => {
+        e.preventDefault(); mp3Drop.classList.remove('drag');
+        toonMp3Koppelingen([...e.dataTransfer.files]);
+    });
 
     async function addSong() {
         const artist = document.getElementById('new-artist').value.trim();
@@ -1125,16 +1321,21 @@ Queen - Bohemian Rhapsody</code>
     }
 
     async function wisPlaylist() {
-        if (!confirm(`Alle ${bingoSongs.length} nummers uit de playlist verwijderen? Dit kan niet ongedaan worden gemaakt.`)) return;
+        if (!confirm(`Alle ${bingoSongs.length} nummers uit de playlist verwijderen, inclusief de geüploade mp3-bestanden? Dit kan niet ongedaan worden gemaakt.`)) return;
         const { error } = await db.from('bingo_songs').delete().neq('id', '00000000-0000-0000-0000-000000000000');
         if (error) { console.error(error); return; }
+        if (mp3Ids.size) await db.storage.from(MP3_BUCKET).remove([...mp3Ids].map(id => `${MP3_MAP}/${id}.mp3`));
+        mp3Ids = new Set();
         bingoSongs = [];
         renderPlaylist();
     }
 
     async function deleteSong(id) {
-        if (!confirm('Dit nummer uit de playlist verwijderen?')) return;
+        if (!confirm(mp3Ids.has(String(id))
+            ? 'Dit nummer en het bijbehorende mp3-bestand verwijderen? Dit kan niet ongedaan worden gemaakt.'
+            : 'Dit nummer uit de playlist verwijderen?')) return;
         await db.from('bingo_songs').delete().eq('id', id);
+        if (mp3Ids.has(String(id))) await db.storage.from(MP3_BUCKET).remove([`${MP3_MAP}/${id}.mp3`]);
         await loadPlaylist();
     }
 

@@ -302,6 +302,14 @@
             0%,100% { box-shadow: 0 0 18px rgba(30,215,96,0.45); }
             50%      { box-shadow: 0 0 40px rgba(30,215,96,0.85); }
         }
+        .sp-big.mp3 { background: var(--cyan); box-shadow: 0 0 24px rgba(0,212,255,0.45); }
+        .sp-big.mp3.playing { animation: mp3Pulse 1.6s ease-in-out infinite; }
+        @keyframes mp3Pulse {
+            0%,100% { box-shadow: 0 0 18px rgba(0,212,255,0.45); }
+            50%      { box-shadow: 0 0 40px rgba(0,212,255,0.85); }
+        }
+        .sp-player.mp3 { border-color: rgba(0,212,255,0.35); }
+        .sp-now.mp3 { color: var(--cyan); }
         .sp-info { min-width: 0; }
         .sp-now { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #1ED760; margin-bottom: 4px; }
         .sp-title { font-size: 18px; font-weight: 700; line-height: 1.2; }
@@ -395,10 +403,7 @@
         <button class="btn-nieuw-spel" onclick="startSession()">↺ Nieuw spel starten</button>
 
         <div class="spotify-section" id="spotify-section">
-            <p class="spotify-label">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="#1ED760"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
-                Spotify
-            </p>
+            <p class="spotify-label">🎵 Muziek</p>
             <div id="spotify-container"></div>
         </div>
 
@@ -654,14 +659,102 @@ let spFadeId = 0;
 async function veiligUitfaden() {
     const id = ++spFadeId;
     try {
-        await metLimiet(spFadeOut(id), FADE_MS + 2000);
-    } catch (e) {
-        console.error(e);
-        spPlayer?.setVolume(SP_VOLUME).catch(() => {});
+        await Promise.all([
+            mp3FadeOut(),
+            metLimiet(spFadeOut(id), FADE_MS + 2000).catch(e => {
+                console.error(e);
+                spPlayer?.setVolume(SP_VOLUME).catch(() => {});
+            })
+        ]);
     } finally {
         if (id === spFadeId) spFadeId++;   // een te laat uitfaden mag het volgende nummer niet raken
     }
 }
+
+// ===== MP3 (eigen bestanden in de soundboard-opslag, map bingo/, als <nummer-id>.mp3) =====
+const MP3_MAP  = 'bingo';
+const STIL_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+const mp3Audio = new Audio();
+let mp3Ids         = new Set();
+let mp3SongId      = null;
+let mp3Ontgrendeld = false;
+let mp3Fout        = '';
+
+async function laadMp3Lijst() {
+    try {
+        const { data, error } = await db.storage.from(BUCKET).list(MP3_MAP, { limit: 1000 });
+        if (error) throw error;
+        mp3Ids = new Set((data || []).filter(f => /\.mp3$/i.test(f.name)).map(f => f.name.replace(/\.mp3$/i, '')));
+    } catch (e) {
+        console.error(e);
+    }
+}
+const heeftMp3 = song => !!song && mp3Ids.has(String(song.id));
+
+// Safari staat afspelen na een await alleen toe als het audio-element al eens binnen een klik heeft gespeeld.
+function mp3Ontgrendel() {
+    if (mp3Ontgrendeld) return;
+    mp3Ontgrendeld = true;
+    mp3Audio.src = STIL_WAV;
+    mp3Audio.play().then(() => { if (mp3Audio.src === STIL_WAV) mp3Audio.pause(); }).catch(() => {});
+}
+
+async function speelMp3(song) {
+    mp3Fout = '';
+    const { data: { publicUrl } } = db.storage.from(BUCKET).getPublicUrl(`${MP3_MAP}/${song.id}.mp3`);
+    mp3SongId = String(song.id);
+    mp3Audio.src = publicUrl;
+    mp3Audio.volume = 1;
+    try {
+        await mp3Audio.play();
+    } catch (e) {
+        console.error(e);
+        mp3Fout = e.name === 'NotAllowedError'
+            ? 'De browser blokkeerde het automatisch afspelen. Klik op de afspeelknop.'
+            : 'Het mp3-bestand kon niet worden afgespeeld.';
+        renderSpotify();
+    }
+}
+
+async function mp3FadeOut() {
+    if (mp3Audio.paused || mp3Audio.src === STIL_WAV) return;
+    const start = mp3Audio.volume || 1;
+    const stappen = 30;
+    for (let i = 1; i <= stappen; i++) {
+        mp3Audio.volume = Math.max(0, start * (1 - i / stappen));
+        await sleep(FADE_MS / stappen);
+    }
+    mp3Audio.pause();
+    mp3Audio.volume = 1;
+}
+
+function mp3Knop(id) {
+    mp3Ontgrendeld = true;
+    if (mp3SongId === String(id) && mp3Audio.src !== STIL_WAV) {
+        if (mp3Audio.paused) mp3Audio.play().catch(() => {}); else mp3Audio.pause();
+    } else {
+        const song = bingoSongs.find(s => String(s.id) === String(id));
+        if (song) speelMp3(song);
+    }
+}
+
+function updateMp3Knop() {
+    const knop = document.getElementById('mp3-big');
+    if (!knop) return;
+    const actief = !mp3Audio.paused && mp3SongId === knop.dataset.id;
+    knop.classList.toggle('playing', actief);
+    knop.innerHTML = actief ? ICON_PAUSE : ICON_PLAY;
+    knop.setAttribute('aria-label', actief ? 'Pauzeren' : 'Afspelen');
+    const nu = document.getElementById('mp3-now');
+    if (nu) nu.textContent = actief ? 'Speelt nu' : 'Klaar om af te spelen';
+}
+
+['play', 'pause', 'ended', 'volumechange'].forEach(ev => mp3Audio.addEventListener(ev, updateMp3Knop));
+mp3Audio.addEventListener('error', () => {
+    if (mp3Audio.src === STIL_WAV || !mp3Audio.src) return;
+    mp3Fout = 'Het mp3-bestand kon niet worden geladen. Controleer de upload in het dashboard.';
+    renderSpotify();
+});
 
 async function spFadeOut(id) {
     if (!spPlayer || !spReady) return;
@@ -717,8 +810,12 @@ function renderSpotify() {
     const uri  = song?.spotify_uri?.startsWith('spotify:track:') ? song.spotify_uri : null;
     const trackId = uri?.split(':')[2];
 
+    // Spotify is alleen nodig zolang er nummers zonder mp3 in de playlist staan.
+    const spotifyNodig = bingoSongs.some(s => !heeftMp3(s));
     let status = '';
-    if (!spToken()) {
+    if (!spotifyNodig) {
+        status = '';
+    } else if (!spToken()) {
         status = `<button class="btn-sp-connect" onclick="spLogin()">Verbind met Spotify</button>
             <p class="sp-status">Verbind eenmalig met je Spotify Premium-account. Dan start elk getrokken nummer automatisch en faden nummers uit.</p>`;
     } else if (spFout) {
@@ -730,7 +827,18 @@ function renderSpotify() {
     }
 
     let speler = '';
-    if (song && uri && spReady) {
+    if (song && heeftMp3(song)) {
+        speler = `
+            <div class="sp-player mp3">
+                <button class="sp-big mp3" id="mp3-big" data-id="${escHtml(String(song.id))}" onclick="mp3Knop(this.dataset.id)"></button>
+                <div class="sp-info">
+                    <div class="sp-now mp3" id="mp3-now"></div>
+                    <div class="sp-title">${escHtml(song.title)}</div>
+                    <div class="sp-artist">${escHtml(song.artist)}</div>
+                </div>
+            </div>
+            ${mp3Fout ? `<p class="sp-status err">${escHtml(mp3Fout)}</p>` : ''}`;
+    } else if (song && uri && spReady) {
         speler = `
             <div class="sp-player">
                 <button class="sp-big" id="sp-big" data-uri="${escHtml(uri)}" onclick="spKnop(this.dataset.uri)"></button>
@@ -755,6 +863,7 @@ function renderSpotify() {
 
     box.innerHTML = status + speler;
     updateSpKnop();
+    updateMp3Knop();
 }
 
 if (sessionStorage.getItem('dj-auth') === 'ok') {
@@ -833,7 +942,8 @@ let isDrawing     = false;
 async function loadBingo() {
     const [songsRes, sessieRes] = await Promise.all([
         db.from('bingo_songs').select('*').order('title'),
-        db.from('bingo_sessions').select('*').eq('active', true).maybeSingle()
+        db.from('bingo_sessions').select('*').eq('active', true).maybeSingle(),
+        laadMp3Lijst()
     ]);
     bingoSongs   = songsRes.data  || [];
     activeSessie = sessieRes.data || null;
@@ -881,6 +991,7 @@ async function drawSong() {
     isDrawing = true;
     // Moet vóór de eerste await, binnen de klik, anders blokkeert de browser het automatisch afspelen.
     if (spPlayer) spPlayer.activateElement();
+    mp3Ontgrendel();
     const btn = document.getElementById('btn-draw');
     btn.disabled = true;
     try {
@@ -905,7 +1016,8 @@ async function drawSong() {
         }
         renderGameState();
         // Niet afwachten: een trage Spotify mag de trekknop niet vasthouden.
-        if (spReady && song.spotify_uri?.startsWith('spotify:track:')) spPlay(song.spotify_uri);
+        if (heeftMp3(song)) speelMp3(song);
+        else if (spReady && song.spotify_uri?.startsWith('spotify:track:')) spPlay(song.spotify_uri);
     } finally {
         btn.textContent = '🎱 Trek volgend nummer';
         isDrawing = false;
