@@ -424,6 +424,8 @@
             .bingo-card.kerst { border: 3px solid #d8b36a; border-radius: 4px; }
             .kerst .card-cell { border: 1px solid #5a0f16 !important; }
             .kerst .card-grid { border: 2px solid #5a0f16 !important; }
+            /* Lager dan vierkant: anders past de kaart niet op Letter-papier en volgt er na elke kaart een blanco pagina. */
+            .page-quad.mict-page .kerst .card-grid { aspect-ratio: auto; height: 165mm; }
             .page-quad.mict-page .kerst-header { padding: 8px 14px 6px; }
             .page-quad.mict-page .kerst-header .k-banner { height: 34mm; }
             .page-quad.mict-page .kerst-header .k-flake { width: 34px; height: 34px; }
