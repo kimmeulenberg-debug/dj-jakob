@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bingo Scherm — Happy 2027</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Great+Vibes&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --wine: #5a0f16; --deep: #2e070a; --gold: #d8b36a;
+            --gold-soft: rgba(216,179,106,0.35); --cream: #fbf3e2;
+            --muted: rgba(251,243,226,0.6);
+        }
+        html, body { height: 100%; }
+        body {
+            font-family: 'Inter', sans-serif; color: var(--cream);
+            background: radial-gradient(ellipse at 50% 30%, #7a1820 0%, var(--wine) 45%, var(--deep) 100%);
+            overflow: hidden;
+            display: flex; flex-direction: column;
+            padding: 2.5vh 3vw;
+        }
+
+        /* Header */
+        .top { display: flex; justify-content: center; margin-top: -2.5vh; }
+        .top-banner {
+            height: 26vh; width: auto; max-width: 100%; display: block;
+        }
+
+        /* Layout */
+        .main { flex: 1; display: grid; grid-template-columns: 2.1fr 1fr; gap: 3vw; padding-top: 3vh; min-height: 0; }
+
+        /* Huidige trekking */
+        .stage {
+            border: 3px solid var(--gold); border-radius: 1.5vh;
+            outline: 1px solid var(--gold-soft); outline-offset: -1.2vh;
+            background: rgba(46,7,10,0.55);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 4vh 3vw; min-height: 0;
+        }
+        .ribbon {
+            font-family: 'Cinzel', serif; font-weight: 700;
+            font-size: 3vh; letter-spacing: 0.18em; text-transform: uppercase;
+            color: var(--wine);
+            background: linear-gradient(180deg, #ecd39a, var(--gold));
+            padding: 0.8vh 4vw;
+            clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+            margin-bottom: 4vh;
+        }
+        .ring { position: relative; width: 30vh; height: 30vh; }
+        .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .ring-bg { stroke: var(--gold-soft); }
+        .ring-fg { stroke: var(--gold); stroke-linecap: round; }
+        .ring-num {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            font-family: 'Cinzel', serif; font-weight: 700; font-size: 11vh; color: var(--cream);
+        }
+        .guess { font-family: 'Great Vibes', cursive; font-size: 7vh; margin-top: 3vh; color: var(--cream); }
+
+        .reveal { animation: reveal 0.9s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes reveal { from { opacity: 0; transform: scale(0.92) translateY(2vh); } to { opacity: 1; transform: none; } }
+        .song-title {
+            font-family: 'Cinzel', serif; font-weight: 700;
+            font-size: clamp(4vh, 8vh, 9vh); line-height: 1.1; color: var(--cream);
+            text-wrap: balance;
+        }
+        .song-artist { font-size: 4.2vh; color: var(--gold); margin-top: 2.5vh; font-weight: 500; }
+        .wait-text { font-family: 'Great Vibes', cursive; font-size: 7vh; }
+        .wait-sub { font-size: 2.4vh; color: var(--muted); margin-top: 2vh; }
+
+        /* Eerder gespeeld */
+        .history {
+            border: 1px solid var(--gold-soft); border-radius: 1.5vh;
+            background: rgba(46,7,10,0.45);
+            padding: 2.5vh 1.8vw; display: flex; flex-direction: column; min-height: 0;
+        }
+        .history-head {
+            display: flex; justify-content: space-between; align-items: baseline;
+            font-family: 'Cinzel', serif; font-weight: 700; color: var(--gold);
+            font-size: 2.2vh; letter-spacing: 0.12em; text-transform: uppercase;
+            padding-bottom: 1.5vh; border-bottom: 1px solid var(--gold-soft); margin-bottom: 1.5vh;
+        }
+        .history-count { font-family: 'Inter', sans-serif; font-weight: 500; font-size: 1.9vh; letter-spacing: 0; color: var(--muted); text-transform: none; }
+        .history-list { display: flex; flex-direction: column; gap: 1.1vh; overflow: hidden; }
+        .h-item { display: flex; gap: 1.2vw; align-items: baseline; }
+        .h-seq { font-family: 'Cinzel', serif; font-weight: 700; color: var(--gold); font-size: 2.4vh; min-width: 3.2vh; text-align: right; }
+        .h-title { font-size: 2.3vh; font-weight: 600; line-height: 1.2; }
+        .h-artist { font-size: 1.8vh; color: var(--muted); }
+        .h-empty { color: var(--muted); font-size: 2vh; }
+
+        .btn-full {
+            position: fixed; right: 1.5vw; bottom: 1.5vh;
+            background: rgba(46,7,10,0.7); color: var(--gold);
+            border: 1px solid var(--gold-soft); border-radius: 6px;
+            padding: 8px 14px; font: 500 13px 'Inter', sans-serif; cursor: pointer;
+            transition: opacity 0.4s;
+        }
+        body.idle .btn-full { opacity: 0; pointer-events: none; }
+        .offline {
+            position: fixed; left: 1.5vw; bottom: 1.5vh; font-size: 12px; color: var(--muted);
+            display: none;
+        }
+        .offline.show { display: block; }
+    </style>
+</head>
+<body>
+
+<header class="top">
+    <img src="./happy2027-logo.png" alt="DJ Jakob Happy 2027 Bingo" class="top-banner">
+</header>
+
+<main class="main">
+    <section class="stage" id="stage"></section>
+    <aside class="history">
+        <div class="history-head">
+            <span>Eerder gespeeld</span>
+            <span class="history-count" id="history-count"></span>
+        </div>
+        <div class="history-list" id="history-list"></div>
+    </aside>
+</main>
+
+<button class="btn-full" onclick="toggleFullscreen()">⛶ Volledig scherm</button>
+<div class="offline" id="offline">Verbinding wordt hersteld…</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://zweumhnigwyjfjuowzts.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_mf8ehnNab6mTM6qjoGIAxw_QrCc40nZ';
+const ONTHUL_NA_MS = 15000;
+const POLL_MS      = 5000;
+const HISTORY_MAX  = 12;
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let sessionId = null;
+let draws     = [];
+let currentId = null;
+let revealAt  = 0;
+let firstSync = true;
+let syncing   = false;
+let lastView  = '';
+
+async function sync() {
+    if (syncing) return;
+    syncing = true;
+    try {
+        const { data: sessions, error: e1 } = await db.from('bingo_sessions')
+            .select('id').eq('active', true)
+            .order('created_at', { ascending: false }).limit(1);
+        if (e1) throw e1;
+        const sid = sessions?.[0]?.id ?? null;
+
+        let list = [];
+        if (sid) {
+            const { data, error } = await db.from('bingo_draws')
+                .select('*, bingo_songs(title, artist)')
+                .eq('session_id', sid).order('sequence');
+            if (error) throw error;
+            list = data || [];
+        }
+
+        sessionId = sid;
+        draws = list;
+        const latest = draws[draws.length - 1];
+        if (latest && latest.id !== currentId) {
+            currentId = latest.id;
+            // Bij het openen telt de werkelijke trektijd; live binnenkomende trekkingen krijgen altijd de volle 15 sec.
+            const drawnAt = Date.parse(latest.drawn_at);
+            revealAt = firstSync && !isNaN(drawnAt)
+                ? Math.min(drawnAt + ONTHUL_NA_MS, Date.now() + ONTHUL_NA_MS)
+                : Date.now() + ONTHUL_NA_MS;
+        }
+        if (!latest) currentId = null;
+        firstSync = false;
+        document.getElementById('offline').classList.remove('show');
+    } catch (err) {
+        console.error(err);
+        document.getElementById('offline').classList.add('show');
+    } finally {
+        syncing = false;
+        render();
+    }
+}
+
+function render() {
+    const stage  = document.getElementById('stage');
+    const latest = draws[draws.length - 1];
+    const now    = Date.now();
+    const revealed = latest && now >= revealAt;
+
+    let view;
+    if (!sessionId || !latest) {
+        view = 'wait';
+        if (lastView !== view) {
+            stage.innerHTML = `
+                <div class="wait-text">Bijna tijd voor bingo…</div>
+                <div class="wait-sub">${sessionId ? 'Wachten op het eerste nummer' : 'Wachten tot het spel start'}</div>`;
+        }
+    } else if (!revealed) {
+        view = 'count-' + latest.id;
+        const left = Math.max(0, revealAt - now);
+        const secs = Math.ceil(left / 1000);
+        const C = 2 * Math.PI * 45;
+        if (lastView !== view) {
+            stage.innerHTML = `
+                <div class="ribbon">Nummer ${latest.sequence}</div>
+                <div class="ring">
+                    <svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="45" fill="none" stroke-width="4"/>
+                    <circle class="ring-fg" id="ring-fg" cx="50" cy="50" r="45" fill="none" stroke-width="4" stroke-dasharray="${C}"/></svg>
+                    <div class="ring-num" id="ring-num"></div>
+                </div>
+                <div class="guess">Raad het nummer!</div>`;
+        }
+        document.getElementById('ring-num').textContent = secs;
+        document.getElementById('ring-fg').setAttribute('stroke-dashoffset', (C * (1 - left / ONTHUL_NA_MS)).toFixed(2));
+    } else {
+        view = 'reveal-' + latest.id;
+        if (lastView !== view) {
+            const s = latest.bingo_songs || {};
+            stage.innerHTML = `
+                <div class="ribbon">Nummer ${latest.sequence}</div>
+                <div class="reveal">
+                    <div class="song-title">${esc(s.title)}</div>
+                    <div class="song-artist">${esc(artistName(s.artist))}</div>
+                </div>`;
+        }
+    }
+
+    // Historie: het huidige nummer pas na onthulling tonen
+    const shown = revealed ? draws : draws.slice(0, -1);
+    const histKey = shown.map(d => d.id).join(',');
+    const listEl = document.getElementById('history-list');
+    if (listEl.dataset.key !== histKey) {
+        listEl.dataset.key = histKey;
+        const recent = shown.slice(-HISTORY_MAX).reverse();
+        listEl.innerHTML = recent.map(d => `
+            <div class="h-item">
+                <span class="h-seq">${d.sequence}</span>
+                <div>
+                    <div class="h-title">${esc(d.bingo_songs?.title)}</div>
+                    <div class="h-artist">${esc(artistName(d.bingo_songs?.artist))}</div>
+                </div>
+            </div>`).join('') || '<p class="h-empty">Nog geen nummers gespeeld</p>';
+        document.getElementById('history-count').textContent = draws.length ? `${draws.length} getrokken` : '';
+    }
+    lastView = view;
+}
+
+function artistName(a) {
+    return String(a ?? '').split(/[;\t]/).map(x => x.trim()).filter(Boolean).join(', ');
+}
+
+function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+let idleTimer;
+document.addEventListener('mousemove', () => {
+    document.body.classList.remove('idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => document.body.classList.add('idle'), 3000);
+});
+
+db.channel('bingo-scherm')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bingo_draws' }, sync)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bingo_sessions' }, sync)
+    .subscribe();
+
+sync();
+setInterval(sync, POLL_MS);
+setInterval(render, 250);
+</script>
+</body>
+</html>
