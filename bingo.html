@@ -943,11 +943,11 @@ let isDrawing     = false;
 async function loadBingo() {
     const [songsRes, sessieRes] = await Promise.all([
         db.from('bingo_songs').select('*').order('title'),
-        db.from('bingo_sessions').select('*').eq('active', true).maybeSingle(),
+        db.from('bingo_sessions').select('*').eq('active', true).order('created_at', { ascending: false }).limit(1),
         laadMp3Lijst()
     ]);
     bingoSongs   = songsRes.data  || [];
-    activeSessie = sessieRes.data || null;
+    activeSessie = sessieRes.data?.[0] || null;
 
     if (activeSessie) {
         const { data } = await db.from('bingo_draws')
@@ -979,9 +979,11 @@ async function startSession() {
     if (activeSessie) {
         if (!confirm('Nieuw spel starten? De trek-geschiedenis wordt gewist voor spelers.')) return;
         await veiligUitfaden();
-        await db.from('bingo_sessions').update({ active: false }).eq('id', activeSessie.id);
     }
-    const { data } = await db.from('bingo_sessions').insert({ active: true }).select().single();
+    const { data, error } = await db.from('bingo_sessions').insert({ active: true }).select().single();
+    if (error) { console.error(error); alert('Nieuw spel starten is mislukt. Probeer het opnieuw.'); return; }
+    // Alle andere spellen afsluiten, niet alleen het vorige: er mag er maar één actief zijn.
+    await db.from('bingo_sessions').update({ active: false }).eq('active', true).neq('id', data.id);
     activeSessie = data;
     drawnSongs   = [];
     renderGameState();
