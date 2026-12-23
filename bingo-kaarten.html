@@ -491,6 +491,7 @@
                 <option value="djjakob">DJ Jakob</option>
                 <option value="mict">MICT</option>
                 <option value="kerst">Kerstcafé</option>
+                <option value="happy2027">Happy 2027</option>
             </select>
         </div>
         <div class="ctrl-group">
@@ -684,9 +685,22 @@
         [0, 60, 120].map(a => `<g transform="rotate(${a})"><line x1="0" y1="-10" x2="0" y2="10"/><path d="M-3 -7.5 0 -4.5 3 -7.5M-3 7.5 0 4.5 3 7.5"/></g>`).join('')
     }</g></svg>`;
 
-    function renderKerstKaart(card, num) {
+    const VUURWERK = `<svg viewBox="-12 -12 24 24" class="k-flake" aria-hidden="true">${
+        Array.from({ length: 12 }, (_, i) => {
+            const kleur = ['#d8b36a', '#ff4fa3', '#3fd0e0'][i % 3];
+            const eind  = i % 2 ? 7.5 : 10;
+            return `<g transform="rotate(${i * 30})"><line y1="-2.5" y2="${-eind + 1.6}" stroke="${kleur}" stroke-width="1" stroke-linecap="round"/><circle cy="${-eind}" r="0.9" fill="${kleur}"/></g>`;
+        }).join('')
+    }</svg>`;
+
+    const FEEST_SJABLONEN = {
+        kerst:     { logo: './kerstbingo-logo.png', alt: 'Bernhoven Kerstcafé Kerstbingo', midden: KERST_FLAKE, wens: 'Fijne feestdagen' },
+        happy2027: { logo: './happy2027-logo.png',  alt: 'DJ Jakob Happy 2027 Bingo',      midden: VUURWERK,    wens: 'Gelukkig nieuwjaar' }
+    };
+
+    function renderFeestKaart(card, num, feest) {
         const cells = card.map((song, i) => {
-            if (i === FREE_INDEX) return `<div class="card-cell free kerst-free">${KERST_FLAKE}</div>`;
+            if (i === FREE_INDEX) return `<div class="card-cell free kerst-free">${feest.midden}</div>`;
             return `
                 <div class="card-cell">
                     <span class="cc-artist">${escHtml(song.artist)}</span>
@@ -697,7 +711,7 @@
         return `
         <div class="bingo-card kerst">
             <div class="kerst-header">
-                <img src="./kerstbingo-logo.png" alt="Bernhoven Kerstcafé Kerstbingo" class="k-banner">
+                <img src="${feest.logo}" alt="${feest.alt}" class="k-banner">
             </div>
             <div class="k-ribbon"><span>Kaart ${num}</span></div>
             <div class="bingo-letters">
@@ -706,14 +720,14 @@
             <div class="card-grid">${cells}</div>
             <div class="card-footer">
                 <span class="card-footer-url">djjakob.nl/muziekbingo</span>
-                <span class="k-footer-script">Fijne feestdagen</span>
+                <span class="k-footer-script">${feest.wens}</span>
                 <span class="card-footer-kaart">Kaart ${num}</span>
             </div>
         </div>`;
     }
 
     function renderKaart(card, num, sjabloon = 'djjakob') {
-        if (sjabloon === 'kerst') return renderKerstKaart(card, num);
+        if (FEEST_SJABLONEN[sjabloon]) return renderFeestKaart(card, num, FEEST_SJABLONEN[sjabloon]);
         const isMict = sjabloon === 'mict';
 
         const cells = card.map((song, i) => {

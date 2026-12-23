@@ -479,7 +479,8 @@ async function init() {
 
 // ===== SPOTIFY (Web Playback SDK, vereist Premium) =====
 const SP_CLIENT_ID = 'a4e2c2b70998452da7a3a3ba9200d3e7';
-const SP_REDIRECT  = location.origin + location.pathname;
+// Moet letterlijk zo in het Spotify-dashboard staan; vast adres, omdat de pagina ook via /bingo te openen is.
+const SP_REDIRECT  = 'https://www.djjakob.nl/bingo.html';
 const SP_SCOPES    = 'streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state';
 const SP_VOLUME    = 1;
 const FADE_MS      = 3000;
