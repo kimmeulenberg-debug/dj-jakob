@@ -290,6 +290,7 @@
         .kerst .cc-title { color: var(--k-wine); }
         .kerst .card-cell.kerst-free { background: var(--k-wine); }
         .kerst .card-cell.kerst-free::after { content: none; }
+        .kerst-free .k-midden { max-width: 86%; max-height: 88%; display: block; }
         .kerst-free .k-flake { width: 60%; height: 60%; color: var(--k-gold); }
         .kerst .card-footer {
             background: var(--k-wine); border-top: 2px solid var(--k-gold);
@@ -687,17 +688,9 @@
         [0, 60, 120].map(a => `<g transform="rotate(${a})"><line x1="0" y1="-10" x2="0" y2="10"/><path d="M-3 -7.5 0 -4.5 3 -7.5M-3 7.5 0 4.5 3 7.5"/></g>`).join('')
     }</g></svg>`;
 
-    const VUURWERK = `<svg viewBox="-12 -12 24 24" class="k-flake" aria-hidden="true">${
-        Array.from({ length: 12 }, (_, i) => {
-            const kleur = ['#d8b36a', '#ff4fa3', '#3fd0e0'][i % 3];
-            const eind  = i % 2 ? 7.5 : 10;
-            return `<g transform="rotate(${i * 30})"><line y1="-2.5" y2="${-eind + 1.6}" stroke="${kleur}" stroke-width="1" stroke-linecap="round"/><circle cy="${-eind}" r="0.9" fill="${kleur}"/></g>`;
-        }).join('')
-    }</svg>`;
-
     const FEEST_SJABLONEN = {
         kerst:     { logo: './kerstbingo-logo.png', alt: 'Bernhoven Kerstcafé Kerstbingo', midden: KERST_FLAKE, wens: 'Fijne feestdagen' },
-        happy2027: { logo: './happy2027-logo.png',  alt: 'DJ Jakob Happy 2027 Bingo',      midden: VUURWERK,    wens: 'Gelukkig nieuwjaar' }
+        happy2027: { logo: './happy2027-logo.png',  alt: 'DJ Jakob Happy 2027 Bingo',      midden: '<img src="./happy2027-midden.png" alt="Happy 2027" class="k-midden">', wens: 'Gelukkig nieuwjaar' }
     };
 
     function renderFeestKaart(card, num, feest) {
